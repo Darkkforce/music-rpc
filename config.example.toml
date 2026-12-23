@@ -1,0 +1,29 @@
+# ID do seu aplicativo: https://discord.com/developers/applications > New Application > Application ID
+application_id = ""
+
+# "webscrobbler", "lastfm", "listenbrainz" ou "listenbrainz-compatible"
+backend = "webscrobbler"
+webhook_port = 5757             # só para "webscrobbler"
+username = ""
+
+# Só para o Last.fm. Vazio: o programa lê a página do seu perfil.
+api_key = ""
+
+# Só para "listenbrainz-compatible"
+instance_base_url = ""
+instance_api_url = ""
+
+share_username = false          # botão com o link do seu perfil
+clickable_links = true          # links na música, artista e álbum
+hide_when_spotify_open = false  # esconde sempre que o Spotify.exe estiver aberto
+listening_status = true         # true: "Ouvindo"; false: "Jogando"
+
+status_name = "some music"      # aceita {artist}, {album} e {title}
+# "status-name", "service-name", "artist-first", "song-first", "artist", "song" ou "album"
+name_format = "status-name"
+status_display = "artist"       # na lista de membros: "off", "artist" ou "track"
+
+show_album_cover = true
+# Opcionais: link https de uma imagem, ou nome de um asset do seu aplicativo
+fallback_image = ""             # quando não há capa
+logo_image = ""                 # ícone pequeno sobre a capa

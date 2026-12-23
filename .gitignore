@@ -1,0 +1,6 @@
+/target
+# Suas configurações (podem conter a chave da API)
+config.toml
+diagnostico.txt
+*.exe
+*.zip

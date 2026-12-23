@@ -1,0 +1,174 @@
+// Sem janela de terminal no Windows: o programa fica no ícone da bandeja.
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
+mod activity;
+mod config;
+mod ipc;
+mod scrobbler;
+#[cfg(windows)]
+mod tray;
+mod ui;
+mod webhook;
+
+use config::{Backend, Config};
+use serde_json::{json, Value};
+use std::io::ErrorKind;
+use std::path::PathBuf;
+use std::process::ExitCode;
+use std::sync::Arc;
+use std::time::Duration;
+
+const INTERVAL: Duration = Duration::from_secs(16);
+
+/// Ao lado do executável, para funcionar também quando aberto pela inicialização do Windows.
+fn config_path() -> PathBuf {
+    std::env::current_exe()
+        .map(|exe| exe.with_file_name("config.toml"))
+        .unwrap_or_else(|_| "config.toml".into())
+}
+
+#[cfg(windows)]
+fn spotify_open() -> bool {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    std::process::Command::new("tasklist")
+        .args(["/FI", "IMAGENAME eq Spotify.exe", "/NH"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .is_ok_and(|out| String::from_utf8_lossy(&out.stdout).contains("Spotify.exe"))
+}
+
+#[cfg(not(windows))]
+fn spotify_open() -> bool {
+    false
+}
+
+fn run(test: bool, ui: Arc<ui::Ui>) -> Result<(), String> {
+    let path = config_path();
+    let text = std::fs::read_to_string(&path)
+        .map_err(|e| format!("não consegui ler {}: {e}", path.display()))?;
+    // O teste só precisa do application_id.
+    let config = Config::parse(&text, !test)?;
+
+    let scrobbler = scrobbler::Scrobbler::new();
+    if std::env::args().any(|arg| arg == "--diagnostico") {
+        let report = scrobbler.diagnose(&config);
+        let file = path.with_file_name("diagnostico.txt");
+        std::fs::write(&file, &report).map_err(|e| e.to_string())?;
+        println!("{}", report.split("--- HTML ---").next().unwrap_or_default());
+        println!("Relatório completo em {}", file.display());
+        return Ok(());
+    }
+    let receiver = if !test && config.backend == Backend::WebScrobbler {
+        let receiver = webhook::Receiver::start(config.webhook_port)?;
+        println!("Aguardando o Web Scrobbler em http://127.0.0.1:{}", config.webhook_port);
+        Some(receiver)
+    } else {
+        None
+    };
+    publish(test, &config, scrobbler, receiver, &ui);
+    Ok(())
+}
+
+/// Lê a música e a envia ao Discord, sem parar.
+fn publish(
+    test: bool,
+    config: &Config,
+    mut scrobbler: scrobbler::Scrobbler,
+    receiver: Option<webhook::Receiver>,
+    ui: &ui::Ui,
+) {
+    let mut client: Option<ipc::Client> = None;
+    let mut last_status = String::new();
+    let mut failures = 0;
+
+    loop {
+        let (status, wanted): (String, Option<Value>) = if !ui.visible() {
+            ("Status desativado no menu.".into(), None)
+        } else if test {
+            (
+                "Teste: atividade fixa publicada. Confira seu perfil.".into(),
+                Some(json!({ "type": 2, "name": "teste do music-rpc", "details": "Música de teste", "state": "Artista de teste" })),
+            )
+        } else if config.hide_when_spotify_open && spotify_open() {
+            ("Spotify aberto, status oculto.".into(), None)
+        } else {
+            let fetched = match &receiver {
+                Some(receiver) => Ok(receiver.playing()),
+                None => scrobbler.fetch(config),
+            };
+            failures = if fetched.is_err() { failures + 1 } else { 0 };
+            // Uma falha passageira não apaga o status; só depois de 4 seguidas.
+            if let (Err(err), 1..=3) = (&fetched, failures) {
+                eprintln!("Erro: {err} (tentativa {failures}, mantendo o status)");
+                ui.wait(INTERVAL);
+                continue;
+            }
+            match fetched {
+                Ok(Some(track)) => (
+                    format!("Tocando: {} - {}", track.artist, track.name),
+                    Some(activity::build(config, &track)),
+                ),
+                Ok(None) => ("Nada tocando.".into(), None),
+                Err(err) => (format!("Erro: {err}"), None),
+            }
+        };
+
+        let sent = match &mut client {
+            Some(client) => client.set_activity(wanted.as_ref()),
+            None => ipc::Client::connect(&config.application_id)
+                .and_then(|new| client.insert(new).set_activity(wanted.as_ref())),
+        };
+        let status = match sent {
+            Ok(()) => status,
+            Err(err) => {
+                if err.kind() != ErrorKind::InvalidInput {
+                    client = None;
+                }
+                format!("Discord: {err}")
+            }
+        };
+        if status != last_status {
+            println!("{status}");
+            ui.set_status(&status);
+            last_status = status;
+        }
+        // Os avisos da extensão já estão na memória, então dá para olhar mais vezes.
+        ui.wait(if receiver.is_some() { Duration::from_secs(4) } else { INTERVAL });
+    }
+}
+
+fn main() -> ExitCode {
+    let test = std::env::args().any(|arg| arg == "--teste");
+    let ui = Arc::new(ui::Ui::default());
+
+    #[cfg(windows)]
+    {
+        // Com --teste ou --diagnostico num terminal, as mensagens aparecem nele.
+        tray::attach_console();
+        if !std::env::args().any(|arg| arg == "--diagnostico") {
+            let worker_ui = ui.clone();
+            let worker = std::thread::spawn(move || {
+                if let Err(err) = run(test, worker_ui) {
+                    tray::error(&err);
+                    std::process::exit(1);
+                }
+            });
+            if let Err(err) = tray::run(&ui, worker, &config_path()) {
+                tray::error(&err);
+                return ExitCode::FAILURE;
+            }
+            return ExitCode::SUCCESS;
+        }
+    }
+
+    match run(test, ui) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(err) => {
+            #[cfg(windows)]
+            tray::error(&err);
+            eprintln!("{err}");
+            ExitCode::FAILURE
+        }
+    }
+}
