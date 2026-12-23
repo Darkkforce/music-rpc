@@ -3,7 +3,7 @@
 
 Mostre no Discord o que você está ouvindo no navegador, **sem Last.fm Pro**.
 
-O music-rpc é um programa leve (consumo em torno de 2mb) para Windows que fica na bandeja do sistema, recebe a música da extensão [Web Scrobbler](https://web-scrobbler.com/) e a publica no seu perfil do Discord (Rich Presence).
+O music-rpc é um programa leve (consumo em torno de 2mb) para Windows que fica na bandeja do sistema, recebe a música da extensão [Web Scrobbler](https://webscrobbler.com/) e a publica no seu perfil do Discord (Rich Presence).
 
 ```
 Web Scrobbler  ──►  music-rpc (no seu PC)  ──►  Discord
