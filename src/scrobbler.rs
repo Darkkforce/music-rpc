@@ -29,7 +29,8 @@ const BROWSER_HEADERS: [(&str, &str); 15] = [
     ("cookie", "lfmjs=1; X-UA-Device-Type=desktop; X-UA-Country-Code=US; lpfrmo=0; lfmanon=0; not_first_visit=1"),
 ];
 
-#[derive(Debug, Default, Clone, PartialEq)]
+#[derive(Debug, Default, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct Track {
     pub name: String,
     pub album: String,

@@ -4,6 +4,7 @@
 mod activity;
 mod config;
 mod ipc;
+mod media;
 mod scrobbler;
 #[cfg(windows)]
 mod tray;
@@ -62,7 +63,7 @@ fn run(test: bool, ui: Arc<ui::Ui>) -> Result<(), String> {
     }
     let receiver = if !test && config.backend == Backend::WebScrobbler {
         let notifier = ui.clone();
-        let receiver = webhook::Receiver::start(config.webhook_port, move || notifier.notify())?;
+        let receiver = webhook::Receiver::start(config.webhook_port, path.with_file_name("estado.json"), move || notifier.notify())?;
         println!("Aguardando o Web Scrobbler em http://127.0.0.1:{}", config.webhook_port);
         Some(receiver)
     } else {
@@ -83,6 +84,7 @@ fn publish(
     let mut client: Option<ipc::Client> = None;
     let mut last_status = String::new();
     let mut failures = 0;
+    let mut guard = media::Guard::default();
     // O que o Discord já recebeu e quando, para só enviar o que mudou.
     let mut last_sent: Option<(Option<Value>, Instant)> = None;
 
@@ -98,7 +100,13 @@ fn publish(
             ("Spotify aberto, status oculto.".into(), None)
         } else {
             let fetched = match &receiver {
-                Some(receiver) => Ok(receiver.playing()),
+                Some(receiver) => Ok(receiver.playing().and_then(|(track, saved, restored)| {
+                    let titles = media::playing_titles();
+                    let now = Instant::now();
+                    let alive = guard.alive(&track, saved.as_deref(), restored, titles.as_deref(), now);
+                    receiver.set_anchor(guard.anchor.clone());
+                    alive.then_some(track)
+                })),
                 None => scrobbler.fetch(config),
             };
             failures = if fetched.is_err() { failures + 1 } else { 0 };

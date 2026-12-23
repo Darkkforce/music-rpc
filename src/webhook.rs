@@ -1,9 +1,10 @@
 //! Recebe os avisos do Webhook do Web Scrobbler num servidor HTTP local.
 
 use crate::scrobbler::{youtube_thumbnail, Track};
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -18,9 +19,51 @@ struct State {
     current: Option<(Track, Instant)>,
     /// Algum aviso da extensão já chegou desde que o programa abriu.
     heard: bool,
+    /// A música veio do arquivo e a extensão ainda não falou dela.
+    restored: bool,
+    /// Título visto no controle de mídia do Windows.
+    anchor: Option<String>,
+    file: Option<PathBuf>,
 }
 
 impl State {
+    /// Guarda a música atual, para recuperá-la se o programa for reaberto.
+    fn save(&self, now: Instant, clock: u64) {
+        let Some(file) = &self.file else {
+            return;
+        };
+        let result = match &self.current {
+            Some((track, until)) => {
+                let until = clock + until.saturating_duration_since(now).as_millis() as u64;
+                std::fs::write(file, json!({ "track": track, "until": until, "anchor": self.anchor }).to_string())
+            }
+            None => std::fs::remove_file(file),
+        };
+        match result {
+            Err(err) if err.kind() != io::ErrorKind::NotFound => eprintln!("estado.json: {err}"),
+            _ => {}
+        }
+    }
+
+    fn load(file: PathBuf, now: Instant, clock: u64) -> Self {
+        let saved: Value = std::fs::read(&file)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_default();
+        let left = saved["until"].as_u64().unwrap_or(0).saturating_sub(clock).min(86_400_000);
+        let current = serde_json::from_value::<Track>(saved["track"].clone())
+            .ok()
+            .filter(|_| left > 0)
+            .map(|track| (track, now + Duration::from_millis(left)));
+        Self {
+            restored: current.is_some(),
+            anchor: text(&saved["anchor"]),
+            current,
+            heard: false,
+            file: Some(file),
+        }
+    }
+
     /// `clock` é a hora atual em milissegundos desde 1970.
     fn apply(&mut self, event: &Value, now: Instant, clock: u64) {
         self.heard |= event["eventName"].is_string();
@@ -36,6 +79,7 @@ impl State {
                 // Outra aba pausada não apaga a música que está tocando.
                 if matches!(&self.current, Some((t, _)) if t.name == name && t.artist == artist) {
                     self.current = None;
+                    self.save(now, clock);
                 }
                 return;
             }
@@ -76,6 +120,9 @@ impl State {
             ends_at,
         };
         self.current = Some((track, now + Duration::from_secs_f64(left + MARGIN)));
+        self.restored = false;
+        self.anchor = None;
+        self.save(now, clock);
     }
 
     fn playing(&self, now: Instant) -> Option<Track> {
@@ -84,6 +131,10 @@ impl State {
             .filter(|(_, until)| now < *until)
             .map(|(track, _)| track.clone())
     }
+}
+
+fn unix_millis() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |t| t.as_millis() as u64)
 }
 
 fn text(value: &Value) -> Option<String> {
@@ -95,7 +146,7 @@ pub struct Receiver(Arc<Mutex<State>>);
 
 impl Receiver {
     /// `on_change` é chamada a cada aviso da extensão.
-    pub fn start(port: u16, on_change: impl Fn() + Send + Sync + 'static) -> Result<Self, String> {
+    pub fn start(port: u16, file: PathBuf, on_change: impl Fn() + Send + Sync + 'static) -> Result<Self, String> {
         // Só 127.0.0.1: nada da rede alcança o programa.
         // Ao recarregar, a cópia anterior pode demorar um instante para soltar a porta.
         let listener = (0..20)
@@ -106,7 +157,7 @@ impl Receiver {
             })
             .map_or_else(|| TcpListener::bind(("127.0.0.1", port)), Ok)
             .map_err(|e| format!("não consegui abrir a porta {port} (o programa já está aberto?): {e}"))?;
-        let state = Arc::new(Mutex::new(State::default()));
+        let state = Arc::new(Mutex::new(State::load(file, Instant::now(), unix_millis())));
         let shared = state.clone();
         let on_change = Arc::new(on_change);
         std::thread::spawn(move || {
@@ -127,8 +178,19 @@ impl Receiver {
         self.0.lock().expect("estado do webhook").heard
     }
 
-    pub fn playing(&self) -> Option<Track> {
-        self.0.lock().expect("estado do webhook").playing(Instant::now())
+    /// A música, o título salvo do Windows e se ela veio do arquivo.
+    pub fn playing(&self) -> Option<(Track, Option<String>, bool)> {
+        let state = self.0.lock().expect("estado do webhook");
+        let track = state.playing(Instant::now())?;
+        Some((track, state.anchor.clone(), state.restored))
+    }
+
+    pub fn set_anchor(&self, anchor: Option<String>) {
+        let mut state = self.0.lock().expect("estado do webhook");
+        if anchor.is_some() && state.anchor != anchor {
+            state.anchor = anchor;
+            state.save(Instant::now(), unix_millis());
+        }
     }
 }
 
@@ -169,8 +231,7 @@ fn handle(stream: TcpStream, state: &Mutex<State>, on_change: &dyn Fn()) -> io::
             let mut body = vec![0; length];
             reader.read_exact(&mut body)?;
             if let Ok(event) = serde_json::from_slice(&body) {
-                let clock = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |t| t.as_millis() as u64);
-                state.lock().expect("estado do webhook").apply(&event, Instant::now(), clock);
+                state.lock().expect("estado do webhook").apply(&event, Instant::now(), unix_millis());
                 on_change();
             }
         }
@@ -229,5 +290,19 @@ mod tests {
         resumed["data"]["song"]["parsed"]["currentTime"] = Value::Null;
         state.apply(&resumed, now, 1_000_000);
         assert_eq!(state.playing(now).unwrap().started_at, None);
+    }
+
+    #[test]
+    fn recupera_a_musica_ao_reabrir() {
+        let file = std::env::temp_dir().join(format!("music-rpc-teste-{}.json", std::process::id()));
+        let now = Instant::now();
+        let mut state = State { file: Some(file.clone()), ..State::default() };
+        state.apply(&event("nowplaying", "S"), now, 1_000_000);
+        let loaded = State::load(file.clone(), now, 1_010_000);
+        assert!(loaded.restored);
+        assert_eq!(loaded.playing(now).unwrap().name, "S");
+        assert!(State::load(file.clone(), now, 2_000_000).playing(now).is_none());
+        state.apply(&event("paused", "S"), now, 1_000_000);
+        assert!(!file.exists());
     }
 }
