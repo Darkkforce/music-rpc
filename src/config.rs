@@ -1,3 +1,4 @@
+use crate::lang::{self, tr, Language};
 use serde::Deserialize;
 
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq, Default, Debug)]
@@ -53,6 +54,7 @@ pub struct Config {
     pub fallback_image: String,
     pub logo_image: String,
     pub webhook_port: u16,
+    pub language: Language,
 }
 
 impl Default for Config {
@@ -75,6 +77,7 @@ impl Default for Config {
             fallback_image: String::new(),
             logo_image: String::new(),
             webhook_port: 5757,
+            language: Language::default(),
         }
     }
 }
@@ -84,6 +87,7 @@ impl Config {
         // O Bloco de Notas pode salvar o arquivo com BOM.
         let mut config: Self =
             toml::from_str(text.trim_start_matches('\u{feff}')).map_err(|e| e.to_string())?;
+        lang::set(config.language);
         for field in [
             &mut config.application_id,
             &mut config.username,
@@ -95,15 +99,15 @@ impl Config {
             *field = field.trim().trim_end_matches('/').to_owned();
         }
         if config.application_id.is_empty() || !config.application_id.bytes().all(|b| b.is_ascii_digit()) {
-            return Err("preencha application_id com o ID numérico do seu aplicativo".into());
+            return Err(tr("preencha application_id com o ID numérico do seu aplicativo", "set application_id to your application's numeric ID").into());
         }
         if needs_user && config.username.is_empty() && config.backend != Backend::WebScrobbler {
-            return Err("preencha username".into());
+            return Err(tr("preencha username", "set username").into());
         }
         if config.backend == Backend::ListenbrainzCompatible
             && (config.instance_base_url.is_empty() || config.instance_api_url.is_empty())
         {
-            return Err("listenbrainz-compatible exige instance_base_url e instance_api_url".into());
+            return Err(tr("listenbrainz-compatible exige instance_base_url e instance_api_url", "listenbrainz-compatible requires instance_base_url and instance_api_url").into());
         }
         Ok(config)
     }

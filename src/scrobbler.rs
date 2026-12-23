@@ -1,5 +1,6 @@
 //! Port de lastfm.ts, native.ts e listenbrainz.ts.
 
+use crate::lang::tr;
 use crate::config::{Backend, Config};
 use scraper::{ElementRef, Html, Selector};
 use serde_json::Value;
@@ -107,7 +108,7 @@ impl Scrobbler {
         match request.call() {
             Ok(response) => response.into_json().map_err(|e| e.to_string()),
             Err(ureq::Error::Status(code, _)) => Err(format!("HTTP {code}")),
-            Err(ureq::Error::Transport(t)) => Err(format!("falha de rede: {}", t.kind())),
+            Err(ureq::Error::Transport(t)) => Err(format!("{}: {}", tr("falha de rede", "network error"), t.kind())),
         }
     }
 

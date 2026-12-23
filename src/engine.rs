@@ -1,5 +1,6 @@
 //! Liga e desliga tudo, para o .exe e para o plugin usarem o mesmo código.
 
+use crate::lang::tr;
 use crate::config::{Backend, Config};
 use crate::{activity, ipc, media, scrobbler, ui, webhook};
 use serde_json::{json, Value};
@@ -24,7 +25,7 @@ impl Engine {
         let receiver = if !test && config.backend == Backend::WebScrobbler {
             let notifier = ui.clone();
             let receiver = webhook::Receiver::start(config.webhook_port, dir.join("estado.json"), move || notifier.notify())?;
-            println!("Aguardando o Web Scrobbler em http://127.0.0.1:{}", config.webhook_port);
+            println!("{} http://127.0.0.1:{}", tr("Aguardando o Web Scrobbler em", "Waiting for Web Scrobbler at"), config.webhook_port);
             Some(receiver)
         } else {
             None
@@ -86,14 +87,14 @@ fn publish(
 
     while !ui.stopped() {
         let (status, wanted): (String, Option<Value>) = if !ui.visible() {
-            ("Status desativado no menu.".into(), None)
+            (tr("Status desativado no menu.", "Status turned off in the menu.").into(), None)
         } else if test {
             (
-                "Teste: atividade fixa publicada. Confira seu perfil.".into(),
+                tr("Teste: atividade fixa publicada. Confira seu perfil.", "Test: fixed activity published. Check your profile.").into(),
                 Some(json!({ "type": 2, "name": "teste do music-rpc", "details": "Música de teste", "state": "Artista de teste" })),
             )
         } else if config.hide_when_spotify_open && spotify_open() {
-            ("Spotify aberto, status oculto.".into(), None)
+            (tr("Spotify aberto, status oculto.", "Spotify is open, status hidden.").into(), None)
         } else {
             let fetched = match &receiver {
                 Some(receiver) => Ok(receiver.playing().and_then(|(track, saved, restored)| {
@@ -114,14 +115,14 @@ fn publish(
             }
             match fetched {
                 Ok(Some(track)) => (
-                    format!("Tocando: {} - {}", track.artist, track.name),
+                    format!("{}: {} - {}", tr("Tocando", "Playing"), track.artist, track.name),
                     Some(activity::build(config, &track)),
                 ),
                 Ok(None) if receiver.as_ref().is_some_and(|r| !r.heard()) => {
-                    ("Nada recebido do Web Scrobbler ainda.".into(), None)
+                    (tr("Nada recebido do Web Scrobbler ainda.", "Nothing received from Web Scrobbler yet.").into(), None)
                 }
-                Ok(None) => ("Nada tocando.".into(), None),
-                Err(err) => (format!("Erro: {err}"), None),
+                Ok(None) => (tr("Nada tocando.", "Nothing playing.").into(), None),
+                Err(err) => (format!("{}: {err}", tr("Erro", "Error")), None),
             }
         };
 

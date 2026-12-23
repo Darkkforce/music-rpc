@@ -1,5 +1,6 @@
 //! Ícone perto do relógio, com o menu do programa.
 
+use music_rpc::lang::{self, tr};
 use crate::config::{Backend, Config};
 use crate::ui::Ui;
 use std::os::windows::process::CommandExt;
@@ -78,7 +79,7 @@ fn icon() -> Result<Icon, String> {
 
 /// Lê o config.toml como o programa faz ao abrir.
 fn read_config(path: &Path) -> Result<Config, String> {
-    let text = std::fs::read_to_string(path).map_err(|e| format!("não consegui ler o config.toml: {e}"))?;
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", tr("não consegui ler o config.toml", "could not read config.toml")))?;
     Config::parse(&text, true)
 }
 
@@ -87,13 +88,29 @@ fn restart() -> std::io::Result<()> {
     Command::new(std::env::current_exe()?).spawn().map(drop)
 }
 
+/// Troca a linha `language` do config.toml, sem mexer no resto.
+fn switch_language(path: &Path) -> std::io::Result<()> {
+    let text = std::fs::read_to_string(path)?;
+    let mut lines: Vec<&str> = text
+        .trim_start_matches('\u{feff}')
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("language"))
+        .collect();
+    lines.insert(0, if lang::english() { "language = \"pt\"" } else { "language = \"en\"" });
+    std::fs::write(path, lines.join("\r\n") + "\r\n")
+}
+
 fn how_to_connect(path: &Path) {
     let text = match read_config(path) {
+        Ok(config) if config.backend == Backend::WebScrobbler && lang::english() => format!(
+            "In Web Scrobbler options, open Accounts > Webhook, type a name, use the URL\n\nhttp://127.0.0.1:{}\n\nand click Add Webhook. Then reload the music tab and press play.",
+            config.webhook_port
+        ),
         Ok(config) if config.backend == Backend::WebScrobbler => format!(
             "Nas opções do Web Scrobbler, abra Contas > Webhook, dê um nome, use a URL\n\nhttp://127.0.0.1:{}\n\ne clique em Adicionar Webhook. Depois recarregue a aba da música e dê play.",
             config.webhook_port
         ),
-        Ok(_) => "O config.toml não está no modo \"webscrobbler\". Mude backend e recarregue as configurações.".into(),
+        Ok(_) => tr("O config.toml não está no modo \"webscrobbler\". Mude backend e recarregue as configurações.", "config.toml is not in \"webscrobbler\" mode. Change backend and reload the settings.").into(),
         Err(err) => err,
     };
     message_box(&text, MB_ICONINFORMATION);
@@ -105,7 +122,7 @@ fn load_icon(config: &Path) -> Result<Icon, String> {
     if file.exists() {
         match Icon::from_path(&file, Some((32, 32))) {
             Ok(icon) => return Ok(icon),
-            Err(err) => error(&format!("não consegui usar o icone.ico: {err}")),
+            Err(err) => error(&format!("{}: {err}", tr("não consegui usar o icone.ico", "could not use icone.ico"))),
         }
     }
     Icon::from_resource(1, Some((32, 32))).or_else(|_| icon())
@@ -121,14 +138,15 @@ fn short(text: &str, limit: usize) -> String {
 }
 
 pub fn run(ui: &Ui, worker: JoinHandle<()>, config: &Path) -> Result<(), String> {
-    let fail = |e: &dyn std::fmt::Display| format!("não consegui criar o ícone: {e}");
-    let status = MenuItem::new("Iniciando...", false, None);
-    let visible = CheckMenuItem::new("Mostrar no Discord", true, true, None);
-    let startup = CheckMenuItem::new("Iniciar com o Windows", true, starts_with_windows(), None);
-    let settings = MenuItem::new("Abrir configurações", true, None);
-    let reload = MenuItem::new("Recarregar configurações", true, None);
-    let help = MenuItem::new("Como conectar o Web Scrobbler", true, None);
-    let quit = MenuItem::new("Sair", true, None);
+    let fail = |e: &dyn std::fmt::Display| format!("{}: {e}", tr("não consegui criar o ícone", "could not create the icon"));
+    let status = MenuItem::new(tr("Iniciando...", "Starting..."), false, None);
+    let visible = CheckMenuItem::new(tr("Mostrar no Discord", "Show on Discord"), true, true, None);
+    let startup = CheckMenuItem::new(tr("Iniciar com o Windows", "Start with Windows"), true, starts_with_windows(), None);
+    let settings = MenuItem::new(tr("Abrir configurações", "Open settings"), true, None);
+    let reload = MenuItem::new(tr("Recarregar configurações", "Reload settings"), true, None);
+    let help = MenuItem::new(tr("Como conectar o Web Scrobbler", "How to connect Web Scrobbler"), true, None);
+    let language = MenuItem::new(tr("Switch to English", "Mudar para português"), true, None);
+    let quit = MenuItem::new(tr("Sair", "Quit"), true, None);
     let menu = Menu::with_items(&[
         &status,
         &PredefinedMenuItem::separator(),
@@ -137,6 +155,7 @@ pub fn run(ui: &Ui, worker: JoinHandle<()>, config: &Path) -> Result<(), String>
         &settings,
         &reload,
         &help,
+        &language,
         &PredefinedMenuItem::separator(),
         &quit,
     ])
@@ -170,6 +189,14 @@ pub fn run(ui: &Ui, worker: JoinHandle<()>, config: &Path) -> Result<(), String>
             } else if event.id == *startup.id() {
                 set_startup(startup.is_checked());
                 startup.set_checked(starts_with_windows());
+            } else if event.id == *language.id() {
+                // Só troca se o arquivo estiver válido, para poder reabrir.
+                match read_config(config).and_then(|_| {
+                    switch_language(config).and_then(|()| restart()).map_err(|e| e.to_string())
+                }) {
+                    Ok(()) => return Ok(()),
+                    Err(e) => error(&e),
+                }
             } else if event.id == *help.id() {
                 how_to_connect(config);
             } else if event.id == *reload.id() {
@@ -177,19 +204,19 @@ pub fn run(ui: &Ui, worker: JoinHandle<()>, config: &Path) -> Result<(), String>
                 match read_config(config) {
                     Ok(_) => match restart() {
                         Ok(()) => return Ok(()),
-                        Err(e) => error(&format!("não consegui reiniciar: {e}")),
+                        Err(e) => error(&format!("{}: {e}", tr("não consegui reiniciar", "could not restart"))),
                     },
                     Err(e) => error(&e),
                 }
             } else if event.id == *settings.id() {
                 if let Err(e) = Command::new("notepad").arg(config).spawn() {
-                    error(&format!("não consegui abrir o Bloco de Notas: {e}"));
+                    error(&format!("{}: {e}", tr("não consegui abrir o Bloco de Notas", "could not open Notepad")));
                 }
             }
         }
         // O laço só termina por erro, e o erro é mostrado pela própria thread.
         if worker.is_finished() {
-            return Err("o programa parou inesperadamente".into());
+            return Err(tr("o programa parou inesperadamente", "the program stopped unexpectedly").into());
         }
         let now = ui.status();
         if now != shown {

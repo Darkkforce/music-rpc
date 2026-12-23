@@ -3,6 +3,7 @@
 mod activity;
 pub mod config;
 pub mod engine;
+pub mod lang;
 mod ipc;
 mod media;
 pub mod scrobbler;

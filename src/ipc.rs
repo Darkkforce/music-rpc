@@ -1,6 +1,7 @@
 //! Cliente mínimo do RPC local do Discord: `\\.\pipe\discord-ipc-N` no Windows,
 //! socket Unix nos demais (usado nos testes).
 
+use crate::lang::tr;
 use serde_json::{json, Value};
 use std::io::{self, Read, Write};
 
@@ -40,7 +41,7 @@ impl Client {
     pub fn connect(application_id: &str) -> io::Result<Self> {
         let stream = (0..10)
             .find_map(|i| open(i).ok())
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "o Discord está aberto?"))?;
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, tr("o Discord está aberto?", "is Discord running?")))?;
         let mut client = Self { stream, nonce: 0 };
         client.send(HANDSHAKE, &json!({ "v": 1, "client_id": application_id }))?;
         client.response()?;
@@ -74,7 +75,7 @@ impl Client {
         let opcode = u32::from_le_bytes([header[0], header[1], header[2], header[3]]);
         let length = u32::from_le_bytes([header[4], header[5], header[6], header[7]]) as usize;
         if length > 1 << 20 {
-            return Err(io::Error::new(io::ErrorKind::InvalidData, "resposta grande demais"));
+            return Err(io::Error::new(io::ErrorKind::InvalidData, tr("resposta grande demais", "response too large")));
         }
         let mut body = vec![0; length];
         self.stream.read_exact(&mut body)?;
@@ -90,13 +91,13 @@ impl Client {
                 CLOSE => {
                     return Err(io::Error::new(
                         io::ErrorKind::ConnectionAborted,
-                        format!("o Discord fechou a conexão: {body}"),
+                        format!("{}: {body}", tr("o Discord fechou a conexão", "Discord closed the connection")),
                     ))
                 }
                 FRAME if body["evt"] == "ERROR" => {
                     return Err(io::Error::new(
                         io::ErrorKind::InvalidInput,
-                        format!("o Discord recusou: {}", body["data"]),
+                        format!("{}: {}", tr("o Discord recusou", "Discord rejected it"), body["data"]),
                     ))
                 }
                 FRAME => return Ok(()),

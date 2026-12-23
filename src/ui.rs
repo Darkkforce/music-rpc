@@ -18,7 +18,7 @@ pub struct Ui {
 impl Default for Ui {
     fn default() -> Self {
         Self {
-            state: Mutex::new(State { status: "Iniciando...".into(), visible: true, changed: false, stopped: false }),
+            state: Mutex::new(State { status: crate::lang::tr("Iniciando...", "Starting...").into(), visible: true, changed: false, stopped: false }),
             wake: Condvar::new(),
         }
     }

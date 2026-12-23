@@ -23,7 +23,7 @@ fn config_path() -> PathBuf {
 fn run(test: bool, ui: Arc<ui::Ui>) -> Result<(), String> {
     let path = config_path();
     let text = std::fs::read_to_string(&path)
-        .map_err(|e| format!("não consegui ler {}: {e}", path.display()))?;
+        .map_err(|e| format!("{} {}: {e}", music_rpc::lang::tr("não consegui ler", "could not read"), path.display()))?;
     // O teste só precisa do application_id.
     let config = Config::parse(&text, !test)?;
 

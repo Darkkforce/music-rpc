@@ -1,5 +1,6 @@
 //! Recebe os avisos do Webhook do Web Scrobbler num servidor HTTP local.
 
+use crate::lang::tr;
 use crate::scrobbler::{youtube_thumbnail, Track};
 use serde_json::{json, Value};
 use std::io::{self, BufRead, BufReader, Read, Write};
@@ -175,7 +176,7 @@ impl Receiver {
                     .ok()
             })
             .map_or_else(|| TcpListener::bind(("127.0.0.1", port)), Ok)
-            .map_err(|e| format!("não consegui abrir a porta {port} (o programa já está aberto?): {e}"))?;
+            .map_err(|e| format!("{} {port} ({}): {e}", tr("não consegui abrir a porta", "could not open port"), tr("o programa já está aberto?", "is it already running?")))?;
         let state = Arc::new(Mutex::new(State::load(file, Instant::now(), unix_millis())));
         let shared = state.clone();
         let on_change = Arc::new(on_change);

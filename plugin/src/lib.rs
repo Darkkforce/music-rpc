@@ -5,6 +5,7 @@
 //! poderia travar, porque o laço espera respostas do próprio Discord.
 
 use music_rpc::config::Config;
+use music_rpc::lang::{self, tr};
 use music_rpc::engine::Engine;
 use music_rpc::ui::Ui;
 use std::ffi::c_void;
@@ -26,9 +27,10 @@ fn data_dir() -> PathBuf {
 
 fn start(json: &str) -> Result<(Engine, Arc<Ui>), String> {
     let config: Config = serde_json::from_str(json).map_err(|e| e.to_string())?;
+    lang::set(config.language);
     let id = &config.application_id;
     if id.is_empty() || !id.bytes().all(|b| b.is_ascii_digit()) {
-        return Err("preencha o Application ID nas configurações do plugin".into());
+        return Err(tr("preencha o Application ID nas configurações do plugin", "fill in the Application ID in the plugin settings").into());
     }
     let dir = data_dir();
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -95,8 +97,8 @@ pub unsafe extern "C" fn music_rpc_status(_arg: *const u8, _len: usize, reply: R
     let error = ERROR.lock().expect("plugin").clone();
     let status = match CURRENT.lock().expect("plugin").as_ref() {
         Some(ui) => ui.status(),
-        None if error.is_empty() => "Desligado".into(),
-        None => format!("Erro: {error}"),
+        None if error.is_empty() => tr("Desligado", "Off").into(),
+        None => format!("{}: {error}", tr("Erro", "Error")),
     };
     reply(slot, status.as_ptr(), status.len());
 }

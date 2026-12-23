@@ -1,4 +1,7 @@
 # music-rpc
+
+**Português** | [English](README.en.md)
+
 <img width="397" height="148" alt="image" src="https://github.com/user-attachments/assets/513bb6a0-0989-410b-85a3-d1ebfdfa6c30" />
 
 Mostre no Discord o que você está ouvindo no navegador, **sem Last.fm Pro**.
@@ -54,6 +57,7 @@ Você precisa do Windows 64 bits, do app do Discord para desktop e do Web Scrobb
 | Abrir configurações | Abre o `config.toml` |
 | Recarregar configurações | Reabre o programa com o `config.toml` atualizado |
 | Como conectar o Web Scrobbler | Mostra o passo a passo e o endereço do webhook |
+| Mudar idioma | Alterna entre português e inglês |
 | Sair | Fecha o programa e remove o status |
 
 
@@ -72,6 +76,7 @@ Depois de editar o `config.toml`, clique em **Recarregar configurações** no me
 | `listening_status` | `true` | `true` mostra "Ouvindo"; `false`, "Jogando" |
 | `name_format` | `"status-name"` | O que aparece como nome da atividade |
 | `show_album_cover` | `true` | Exibe a capa |
+| `language` | `"pt"` | Idioma do programa: `"pt"` ou `"en"` (também dá para trocar pelo menu) |
 
 Todas as opções estão comentadas em [`config.example.toml`](config.example.toml).
 

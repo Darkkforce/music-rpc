@@ -36,7 +36,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory pacote | Out-Null
-          Copy-Item target/release/music-rpc.exe, LICENSE, dist/LEIA-ME.txt pacote
+          Copy-Item target/release/music-rpc.exe, LICENSE, dist/LEIA-ME.txt, dist/README.txt pacote
           Copy-Item config.example.toml pacote/config.toml
           Compress-Archive pacote/* "music-rpc-$($env:GITHUB_REF_NAME -replace '[^\w.-]', '-')-windows-x64.zip"
 

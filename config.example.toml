@@ -1,3 +1,6 @@
+# Idioma / Language: "pt" ou "en"
+language = "pt"
+
 # ID do seu aplicativo: https://discord.com/developers/applications > New Application > Application ID
 application_id = ""
 
