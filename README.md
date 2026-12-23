@@ -102,6 +102,7 @@ Cerca de 5 segundos após iniciar, o plugin mostra um aviso com o estado atual o
 - Se você avançar ou voltar a música sem pausar, a barra de progresso pode ficar desalinhada até a próxima pausa ou faixa.
 - A detecção de aba fechada depende de o site aparecer no controle de mídia do Windows.
 - Músicas iniciadas com o programa fechado só aparecem depois de pausar e dar play.
+- No plugin para Sunbird, o status pode levar alguns segundos a mais que o programa para atualizar.
 
 ## Privacidade
 
