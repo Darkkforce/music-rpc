@@ -3,7 +3,7 @@
 
 Mostre no Discord o que você está ouvindo no navegador, **sem Last.fm Pro**.
 
-O music-rpc é um programa leve (consumo em torno de 2mb) para Windows que fica na bandeja do sistema, recebe a música da extensão [Web Scrobbler](https://webscrobbler.com/) e a publica no seu perfil do Discord (Rich Presence).
+O music-rpc é um programa leve (consumo em torno de 2mb de memória) para Windows que fica na bandeja do sistema, recebe a música da extensão [Web Scrobbler](https://webscrobbler.com/) e a publica no seu perfil do Discord (Rich Presence).
 
 ```
 Web Scrobbler  ──►  music-rpc (no seu PC)  ──►  Discord
@@ -12,8 +12,10 @@ Web Scrobbler  ──►  music-rpc (no seu PC)  ──►  Discord
 ## Recursos
 
 - Status "Ouvindo" com música, artista, álbum e capa, quando disponíveis
-- Some quando você pausa
+- Barra de progresso com o tempo da música
+- Atualiza logo que você troca de música e some quando você pausa ou fecha a aba
 - Ícone na bandeja para ligar/desligar o status e iniciar com o Windows
+- Ícone personalizável: coloque um `icone.ico` ao lado do programa
 - Não precisa de senha, chave de API nem perfil público no modo padrão
 - Também suporta Last.fm e ListenBrainz como fontes alternativas
 
@@ -38,11 +40,14 @@ Você precisa do Windows 64 bits, do app do Discord para desktop e do Web Scrobb
 | Mostrar no Discord | Liga e desliga o status |
 | Iniciar com o Windows | Abre o programa ao entrar no Windows |
 | Abrir configurações | Abre o `config.toml` |
+| Recarregar configurações | Reabre o programa com o `config.toml` atualizado |
+| Como conectar o Web Scrobbler | Mostra o passo a passo e o endereço do webhook |
 | Sair | Fecha o programa e remove o status |
+
 
 ## Configuração
 
-Depois de editar o `config.toml`, saia do programa e abra de novo.
+Depois de editar o `config.toml`, clique em **Recarregar configurações** no menu.
 
 | Opção | Padrão no arquivo | Descrição |
 | --- | --- | --- |
@@ -61,12 +66,14 @@ Todas as opções estão comentadas em [`config.example.toml`](config.example.to
 ## Limitações
 
 - Só aparece o que o Web Scrobbler reconhece.
+- Se você avançar ou voltar a música sem pausar, a barra de progresso pode ficar desalinhada até a próxima pausa ou faixa.
 - A detecção de aba fechada depende de o site aparecer no controle de mídia do Windows.
 - Músicas iniciadas com o programa fechado só aparecem depois de pausar e dar play.
 
 ## Privacidade
 
 No modo `webscrobbler`, o programa escuta apenas em `127.0.0.1` e recusa pedidos vindos de páginas da web. As informações da música são enviadas ao Discord, e quem puder ver sua atividade verá a música.
+A última música fica salva em `estado.json`, na pasta do programa, para ser recuperada ao reabrir. A extensão envia os dados de cada música quando ela começa a tocar, sem repetir enquanto ela continua. Por isso, a última música fica salva. Se você reabrir o programa ou recarregar as configurações, o status volta sem precisar pausar e dar play. O arquivo fica só no seu computador e é apagado quando você pausa.
 
 ## Compilar do código
 
