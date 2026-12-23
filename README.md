@@ -1,4 +1,5 @@
 # music-rpc
+<img width="397" height="148" alt="image" src="https://github.com/user-attachments/assets/513bb6a0-0989-410b-85a3-d1ebfdfa6c30" />
 
 Mostre no Discord o que você está ouvindo no navegador, **sem Last.fm Pro**.
 
