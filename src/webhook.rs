@@ -3,9 +3,11 @@
 use crate::scrobbler::{youtube_thumbnail, Track};
 use serde_json::{json, Value};
 use std::io::{self, BufRead, BufReader, Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// Sem duração conhecida, o status some depois deste tempo.
@@ -141,8 +143,25 @@ fn text(value: &Value) -> Option<String> {
     value.as_str().filter(|s| !s.is_empty()).map(str::to_owned)
 }
 
-#[derive(Clone)]
-pub struct Receiver(Arc<Mutex<State>>);
+pub struct Receiver {
+    state: Arc<Mutex<State>>,
+    address: SocketAddr,
+    closing: Arc<AtomicBool>,
+    server: Option<JoinHandle<()>>,
+}
+
+/// Fecha o servidor e solta a porta, para o plugin poder ser religado.
+impl Drop for Receiver {
+    fn drop(&mut self) {
+        self.closing.store(true, Ordering::SeqCst);
+        // Uma conexão vazia acorda o `accept`. Se falhar, não espera para não travar.
+        if TcpStream::connect(self.address).is_ok() {
+            if let Some(server) = self.server.take() {
+                let _ = server.join();
+            }
+        }
+    }
+}
 
 impl Receiver {
     /// `on_change` é chamada a cada aviso da extensão.
@@ -160,8 +179,14 @@ impl Receiver {
         let state = Arc::new(Mutex::new(State::load(file, Instant::now(), unix_millis())));
         let shared = state.clone();
         let on_change = Arc::new(on_change);
-        std::thread::spawn(move || {
+        let address = listener.local_addr().map_err(|e| e.to_string())?;
+        let closing = Arc::new(AtomicBool::new(false));
+        let stop = closing.clone();
+        let server = std::thread::spawn(move || {
             for stream in listener.incoming().flatten() {
+                if stop.load(Ordering::SeqCst) {
+                    break;
+                }
                 let state = shared.clone();
                 let on_change = on_change.clone();
                 std::thread::spawn(move || {
@@ -171,22 +196,22 @@ impl Receiver {
                 });
             }
         });
-        Ok(Self(state))
+        Ok(Self { state, address, closing, server: Some(server) })
     }
 
     pub fn heard(&self) -> bool {
-        self.0.lock().expect("estado do webhook").heard
+        self.state.lock().expect("estado do webhook").heard
     }
 
     /// A música, o título salvo do Windows e se ela veio do arquivo.
     pub fn playing(&self) -> Option<(Track, Option<String>, bool)> {
-        let state = self.0.lock().expect("estado do webhook");
+        let state = self.state.lock().expect("estado do webhook");
         let track = state.playing(Instant::now())?;
         Some((track, state.anchor.clone(), state.restored))
     }
 
     pub fn set_anchor(&self, anchor: Option<String>) {
-        let mut state = self.0.lock().expect("estado do webhook");
+        let mut state = self.state.lock().expect("estado do webhook");
         if anchor.is_some() && state.anchor != anchor {
             state.anchor = anchor;
             state.save(Instant::now(), unix_millis());
@@ -258,6 +283,15 @@ mod tests {
                        "originUrl": "https://youtu.be/abc"},
             "processed": {"track": track},
             "metadata": {}, "connector": {"label": "YouTube"}}}})
+    }
+
+    #[test]
+    fn solta_a_porta_ao_desligar() {
+        let file = std::env::temp_dir().join(format!("music-rpc-porta-{}.json", std::process::id()));
+        let receiver = Receiver::start(0, file, || {}).unwrap();
+        let address = receiver.address;
+        drop(receiver);
+        assert!(TcpListener::bind(address).is_ok());
     }
 
     #[test]

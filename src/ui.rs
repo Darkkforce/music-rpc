@@ -7,6 +7,7 @@ struct State {
     status: String,
     visible: bool,
     changed: bool,
+    stopped: bool,
 }
 
 pub struct Ui {
@@ -17,7 +18,7 @@ pub struct Ui {
 impl Default for Ui {
     fn default() -> Self {
         Self {
-            state: Mutex::new(State { status: "Iniciando...".into(), visible: true, changed: false }),
+            state: Mutex::new(State { status: "Iniciando...".into(), visible: true, changed: false, stopped: false }),
             wake: Condvar::new(),
         }
     }
@@ -28,12 +29,21 @@ impl Ui {
         self.state.lock().expect("estado").visible
     }
 
-    #[cfg_attr(not(windows), allow(dead_code))]
     pub fn set_visible(&self, visible: bool) {
         let mut state = self.state.lock().expect("estado");
         state.visible = visible;
         state.changed = true;
         self.wake.notify_all();
+    }
+
+    /// Pede para o laço terminar.
+    pub fn stop(&self) {
+        self.state.lock().expect("estado").stopped = true;
+        self.notify();
+    }
+
+    pub fn stopped(&self) -> bool {
+        self.state.lock().expect("estado").stopped
     }
 
     /// Interrompe a espera do laço: há novidade para enviar.
@@ -42,7 +52,6 @@ impl Ui {
         self.wake.notify_all();
     }
 
-    #[cfg_attr(not(windows), allow(dead_code))]
     pub fn status(&self) -> String {
         self.state.lock().expect("estado").status.clone()
     }
@@ -56,7 +65,7 @@ impl Ui {
         let state = self.state.lock().expect("estado");
         let (mut state, _) = self
             .wake
-            .wait_timeout_while(state, time, |s| !s.changed)
+            .wait_timeout_while(state, time, |s| !s.changed && !s.stopped)
             .expect("estado");
         state.changed = false;
     }
