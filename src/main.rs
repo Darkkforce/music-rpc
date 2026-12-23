@@ -113,6 +113,9 @@ fn publish(
                     format!("Tocando: {} - {}", track.artist, track.name),
                     Some(activity::build(config, &track)),
                 ),
+                Ok(None) if receiver.as_ref().is_some_and(|r| !r.heard()) => {
+                    ("Nada recebido do Web Scrobbler ainda.".into(), None)
+                }
                 Ok(None) => ("Nada tocando.".into(), None),
                 Err(err) => (format!("Erro: {err}"), None),
             }

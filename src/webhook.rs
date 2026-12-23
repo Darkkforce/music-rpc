@@ -16,11 +16,14 @@ const MAX_BODY: usize = 1 << 20;
 #[derive(Default)]
 struct State {
     current: Option<(Track, Instant)>,
+    /// Algum aviso da extensão já chegou desde que o programa abriu.
+    heard: bool,
 }
 
 impl State {
     /// `clock` é a hora atual em milissegundos desde 1970.
     fn apply(&mut self, event: &Value, now: Instant, clock: u64) {
+        self.heard |= event["eventName"].is_string();
         let song = &event["data"]["song"];
         // "processed" tem as correções da extensão; "parsed", o que veio do site.
         let field = |key: &str| text(&song["processed"][key]).or_else(|| text(&song["parsed"][key]));
@@ -94,7 +97,14 @@ impl Receiver {
     /// `on_change` é chamada a cada aviso da extensão.
     pub fn start(port: u16, on_change: impl Fn() + Send + Sync + 'static) -> Result<Self, String> {
         // Só 127.0.0.1: nada da rede alcança o programa.
-        let listener = TcpListener::bind(("127.0.0.1", port))
+        // Ao recarregar, a cópia anterior pode demorar um instante para soltar a porta.
+        let listener = (0..20)
+            .find_map(|_| {
+                TcpListener::bind(("127.0.0.1", port))
+                    .inspect_err(|_| std::thread::sleep(Duration::from_millis(150)))
+                    .ok()
+            })
+            .map_or_else(|| TcpListener::bind(("127.0.0.1", port)), Ok)
             .map_err(|e| format!("não consegui abrir a porta {port} (o programa já está aberto?): {e}"))?;
         let state = Arc::new(Mutex::new(State::default()));
         let shared = state.clone();
@@ -111,6 +121,10 @@ impl Receiver {
             }
         });
         Ok(Self(state))
+    }
+
+    pub fn heard(&self) -> bool {
+        self.0.lock().expect("estado do webhook").heard
     }
 
     pub fn playing(&self) -> Option<Track> {

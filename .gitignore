@@ -4,3 +4,4 @@ config.toml
 diagnostico.txt
 *.exe
 *.zip
+*.ico

@@ -1,6 +1,6 @@
 [package]
 name = "music-rpc"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 description = "Rich Presence do Last.fm/ListenBrainz para o Discord, portado do MusicRichPresence do Vencord"
@@ -16,6 +16,9 @@ url = "2"
 [target.'cfg(windows)'.dependencies]
 tray-icon = { version = "0.21", default-features = false }
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Console", "Win32_UI_WindowsAndMessaging"] }
+
+[build-dependencies]
+embed-resource = "3"
 
 [profile.release]
 strip = true

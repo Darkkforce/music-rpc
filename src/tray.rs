@@ -1,5 +1,6 @@
 //! Ícone perto do relógio, com o menu do programa.
 
+use crate::config::{Backend, Config};
 use crate::ui::Ui;
 use std::os::windows::process::CommandExt;
 use std::path::Path;
@@ -9,7 +10,7 @@ use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuIt
 use tray_icon::{Icon, TrayIconBuilder};
 use windows_sys::Win32::System::Console::{AttachConsole, ATTACH_PARENT_PROCESS};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    DispatchMessageW, GetMessageW, MessageBoxW, SetTimer, TranslateMessage, MB_ICONERROR, MSG,
+    DispatchMessageW, GetMessageW, MessageBoxW, SetTimer, TranslateMessage, MB_ICONERROR, MB_ICONINFORMATION, MSG,
 };
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -26,9 +27,13 @@ fn wide(text: &str) -> Vec<u16> {
 }
 
 pub fn error(message: &str) {
+    message_box(message, MB_ICONERROR);
+}
+
+fn message_box(message: &str, kind: u32) {
     let (message, title) = (wide(message), wide("music-rpc"));
     // SAFETY: textos terminados em zero e válidos durante a chamada.
-    unsafe { MessageBoxW(std::ptr::null_mut(), message.as_ptr(), title.as_ptr(), MB_ICONERROR) };
+    unsafe { MessageBoxW(std::ptr::null_mut(), message.as_ptr(), title.as_ptr(), kind) };
 }
 
 fn reg(args: &[&str]) -> Option<String> {
@@ -71,6 +76,41 @@ fn icon() -> Result<Icon, String> {
     Icon::from_rgba(pixels, SIZE as u32, SIZE as u32).map_err(|e| e.to_string())
 }
 
+/// Lê o config.toml como o programa faz ao abrir.
+fn read_config(path: &Path) -> Result<Config, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("não consegui ler o config.toml: {e}"))?;
+    Config::parse(&text, true)
+}
+
+/// Abre uma cópia nova do programa, que lê o config.toml de novo.
+fn restart() -> std::io::Result<()> {
+    Command::new(std::env::current_exe()?).spawn().map(drop)
+}
+
+fn how_to_connect(path: &Path) {
+    let text = match read_config(path) {
+        Ok(config) if config.backend == Backend::WebScrobbler => format!(
+            "Nas opções do Web Scrobbler, abra Contas > Webhook, dê um nome, use a URL\n\nhttp://127.0.0.1:{}\n\ne clique em Adicionar Webhook. Depois recarregue a aba da música e dê play.",
+            config.webhook_port
+        ),
+        Ok(_) => "O config.toml não está no modo \"webscrobbler\". Mude backend e recarregue as configurações.".into(),
+        Err(err) => err,
+    };
+    message_box(&text, MB_ICONINFORMATION);
+}
+
+/// Usa o icone.ico ao lado do programa, o embutido na compilação ou o desenhado.
+fn load_icon(config: &Path) -> Result<Icon, String> {
+    let file = config.with_file_name("icone.ico");
+    if file.exists() {
+        match Icon::from_path(&file, Some((32, 32))) {
+            Ok(icon) => return Ok(icon),
+            Err(err) => error(&format!("não consegui usar o icone.ico: {err}")),
+        }
+    }
+    Icon::from_resource(1, Some((32, 32))).or_else(|_| icon())
+}
+
 /// No menu, "&" marca atalho de teclado; a dica do ícone aceita até 127 caracteres.
 fn short(text: &str, limit: usize) -> String {
     if text.chars().count() <= limit {
@@ -86,6 +126,8 @@ pub fn run(ui: &Ui, worker: JoinHandle<()>, config: &Path) -> Result<(), String>
     let visible = CheckMenuItem::new("Mostrar no Discord", true, true, None);
     let startup = CheckMenuItem::new("Iniciar com o Windows", true, starts_with_windows(), None);
     let settings = MenuItem::new("Abrir configurações", true, None);
+    let reload = MenuItem::new("Recarregar configurações", true, None);
+    let help = MenuItem::new("Como conectar o Web Scrobbler", true, None);
     let quit = MenuItem::new("Sair", true, None);
     let menu = Menu::with_items(&[
         &status,
@@ -93,13 +135,15 @@ pub fn run(ui: &Ui, worker: JoinHandle<()>, config: &Path) -> Result<(), String>
         &visible,
         &startup,
         &settings,
+        &reload,
+        &help,
         &PredefinedMenuItem::separator(),
         &quit,
     ])
     .map_err(|e| fail(&e))?;
     let tray = TrayIconBuilder::new()
         .with_menu(Box::new(menu))
-        .with_icon(icon()?)
+        .with_icon(load_icon(config)?)
         .with_tooltip("music-rpc")
         .build()
         .map_err(|e| fail(&e))?;
@@ -126,6 +170,17 @@ pub fn run(ui: &Ui, worker: JoinHandle<()>, config: &Path) -> Result<(), String>
             } else if event.id == *startup.id() {
                 set_startup(startup.is_checked());
                 startup.set_checked(starts_with_windows());
+            } else if event.id == *help.id() {
+                how_to_connect(config);
+            } else if event.id == *reload.id() {
+                // Com erro no arquivo, o programa continua rodando como estava.
+                match read_config(config) {
+                    Ok(_) => match restart() {
+                        Ok(()) => return Ok(()),
+                        Err(e) => error(&format!("não consegui reiniciar: {e}")),
+                    },
+                    Err(e) => error(&e),
+                }
             } else if event.id == *settings.id() {
                 if let Err(e) = Command::new("notepad").arg(config).spawn() {
                     error(&format!("não consegui abrir o Bloco de Notas: {e}"));
