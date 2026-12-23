@@ -61,7 +61,8 @@ Todas as opções estão comentadas em [`config.example.toml`](config.example.to
 ## Limitações
 
 - Só aparece o que o Web Scrobbler reconhece.
-- A extensão não avisa quando a aba é fechada. O status pode continuar até o fim previsto da música mais 30 segundos, ou 10 minutos se a duração for desconhecida.
+- A detecção de aba fechada depende de o site aparecer no controle de mídia do Windows.
+- Músicas iniciadas com o programa fechado só aparecem depois de pausar e dar play.
 
 ## Privacidade
 
