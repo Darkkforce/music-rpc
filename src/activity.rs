@@ -81,6 +81,14 @@ pub fn build(config: &Config, track: &Track) -> Value {
     };
     activity.insert("status_display_type".into(), display.into());
     activity.insert("instance".into(), true.into());
+    // Com início e fim, o Discord desenha a barra; só com o início, o tempo decorrido.
+    if let Some(start) = track.started_at {
+        let mut timestamps = json!({ "start": start });
+        if let Some(end) = track.ends_at {
+            timestamps["end"] = end.into();
+        }
+        activity.insert("timestamps".into(), timestamps);
+    }
     if config.clickable_links {
         put(&mut activity, "details_url", track.track_url.clone());
         put(&mut activity, "state_url", track.artist_url.clone());

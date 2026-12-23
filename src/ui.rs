@@ -36,6 +36,12 @@ impl Ui {
         self.wake.notify_all();
     }
 
+    /// Interrompe a espera do laço: há novidade para enviar.
+    pub fn notify(&self) {
+        self.state.lock().expect("estado").changed = true;
+        self.wake.notify_all();
+    }
+
     #[cfg_attr(not(windows), allow(dead_code))]
     pub fn status(&self) -> String {
         self.state.lock().expect("estado").status.clone()
@@ -45,7 +51,7 @@ impl Ui {
         self.state.lock().expect("estado").status = status.to_owned();
     }
 
-    /// Espera o intervalo, ou menos se o menu mudar alguma coisa.
+    /// Espera o intervalo, ou menos se o menu ou a extensão mudarem alguma coisa.
     pub fn wait(&self, time: Duration) {
         let state = self.state.lock().expect("estado");
         let (mut state, _) = self

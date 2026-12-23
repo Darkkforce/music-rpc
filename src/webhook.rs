@@ -5,7 +5,7 @@ use serde_json::Value;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// Sem duração conhecida, o status some depois deste tempo.
 const UNKNOWN_DURATION: f64 = 600.0;
@@ -19,7 +19,8 @@ struct State {
 }
 
 impl State {
-    fn apply(&mut self, event: &Value, now: Instant) {
+    /// `clock` é a hora atual em milissegundos desde 1970.
+    fn apply(&mut self, event: &Value, now: Instant, clock: u64) {
         let song = &event["data"]["song"];
         // "processed" tem as correções da extensão; "parsed", o que veio do site.
         let field = |key: &str| text(&song["processed"][key]).or_else(|| text(&song["parsed"][key]));
@@ -44,8 +45,17 @@ impl State {
             .as_f64()
             .or_else(|| song["processed"]["duration"].as_f64())
             .filter(|d| *d > 0.0);
-        let played = parsed["currentTime"].as_f64().unwrap_or(0.0);
+        let position = parsed["currentTime"].as_f64().filter(|t| *t >= 0.0);
+        let played = position.unwrap_or(0.0);
         let left = duration.map_or(UNKNOWN_DURATION, |d| (d - played).clamp(0.0, 86_400.0));
+        // Ao retomar sem saber a posição, é melhor não mostrar tempo do que mostrar errado.
+        let started_at = position
+            .or((event["eventName"] == "nowplaying").then_some(0.0))
+            .map(|p| clock.saturating_sub((p * 1000.0) as u64));
+        let ends_at = started_at
+            .zip(duration)
+            .map(|(start, d)| start + (d * 1000.0) as u64)
+            .filter(|end| *end > clock);
         let https = |value: &Value| text(value).filter(|url| url.starts_with("https://"));
 
         let track = Track {
@@ -59,6 +69,8 @@ impl State {
             service_name: text(&song["connector"]["label"]),
             name,
             artist,
+            started_at,
+            ends_at,
         };
         self.current = Some((track, now + Duration::from_secs_f64(left + MARGIN)));
     }
@@ -79,17 +91,20 @@ fn text(value: &Value) -> Option<String> {
 pub struct Receiver(Arc<Mutex<State>>);
 
 impl Receiver {
-    pub fn start(port: u16) -> Result<Self, String> {
+    /// `on_change` é chamada a cada aviso da extensão.
+    pub fn start(port: u16, on_change: impl Fn() + Send + Sync + 'static) -> Result<Self, String> {
         // Só 127.0.0.1: nada da rede alcança o programa.
         let listener = TcpListener::bind(("127.0.0.1", port))
             .map_err(|e| format!("não consegui abrir a porta {port} (o programa já está aberto?): {e}"))?;
         let state = Arc::new(Mutex::new(State::default()));
         let shared = state.clone();
+        let on_change = Arc::new(on_change);
         std::thread::spawn(move || {
             for stream in listener.incoming().flatten() {
                 let state = shared.clone();
+                let on_change = on_change.clone();
                 std::thread::spawn(move || {
-                    if let Err(err) = handle(stream, &state) {
+                    if let Err(err) = handle(stream, &state, on_change.as_ref()) {
                         eprintln!("Webhook: {err}");
                     }
                 });
@@ -103,7 +118,7 @@ impl Receiver {
     }
 }
 
-fn handle(stream: TcpStream, state: &Mutex<State>) -> io::Result<()> {
+fn handle(stream: TcpStream, state: &Mutex<State>, on_change: &dyn Fn()) -> io::Result<()> {
     stream.set_read_timeout(Some(Duration::from_secs(5)))?;
     let mut reader = BufReader::new(stream.try_clone()?);
     let mut head = (&mut reader).take(16 * 1024);
@@ -140,7 +155,9 @@ fn handle(stream: TcpStream, state: &Mutex<State>) -> io::Result<()> {
             let mut body = vec![0; length];
             reader.read_exact(&mut body)?;
             if let Ok(event) = serde_json::from_slice(&body) {
-                state.lock().expect("estado do webhook").apply(&event, Instant::now());
+                let clock = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |t| t.as_millis() as u64);
+                state.lock().expect("estado do webhook").apply(&event, Instant::now(), clock);
+                on_change();
             }
         }
         "200 OK"
@@ -172,17 +189,31 @@ mod tests {
     fn toca_pausa_e_expira() {
         let mut state = State::default();
         let now = Instant::now();
-        state.apply(&event("nowplaying", "S"), now);
+        state.apply(&event("nowplaying", "S"), now, 1_000_000);
         let track = state.playing(now).unwrap();
         assert_eq!((track.name.as_str(), track.artist.as_str()), ("S", "A"));
         assert_eq!(track.image_url.as_deref(), Some("https://i.ytimg.com/vi/abc/maxresdefault.jpg"));
         assert!(state.playing(now + Duration::from_secs(89)).is_some());
         assert!(state.playing(now + Duration::from_secs(91)).is_none());
-        state.apply(&event("paused", "outra"), now);
+        state.apply(&event("paused", "outra"), now, 1_000_000);
         assert!(state.playing(now).is_some());
-        state.apply(&event("paused", "S"), now);
+        state.apply(&event("paused", "S"), now, 1_000_000);
         assert!(state.playing(now).is_none());
-        state.apply(&event("resumedplaying", "S"), now);
+        state.apply(&event("resumedplaying", "S"), now, 1_000_000);
         assert!(state.playing(now).is_some());
+    }
+
+    #[test]
+    fn barra_de_progresso() {
+        let mut state = State::default();
+        let now = Instant::now();
+        state.apply(&event("nowplaying", "S"), now, 1_000_000);
+        let track = state.playing(now).unwrap();
+        assert_eq!((track.started_at, track.ends_at), (Some(960_000), Some(1_060_000)));
+
+        let mut resumed = event("resumedplaying", "S");
+        resumed["data"]["song"]["parsed"]["currentTime"] = Value::Null;
+        state.apply(&resumed, now, 1_000_000);
+        assert_eq!(state.playing(now).unwrap().started_at, None);
     }
 }

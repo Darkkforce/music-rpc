@@ -16,9 +16,10 @@ use std::io::ErrorKind;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const INTERVAL: Duration = Duration::from_secs(16);
+const MIN_GAP: Duration = Duration::from_secs(1);
 
 /// Ao lado do executável, para funcionar também quando aberto pela inicialização do Windows.
 fn config_path() -> PathBuf {
@@ -60,7 +61,8 @@ fn run(test: bool, ui: Arc<ui::Ui>) -> Result<(), String> {
         return Ok(());
     }
     let receiver = if !test && config.backend == Backend::WebScrobbler {
-        let receiver = webhook::Receiver::start(config.webhook_port)?;
+        let notifier = ui.clone();
+        let receiver = webhook::Receiver::start(config.webhook_port, move || notifier.notify())?;
         println!("Aguardando o Web Scrobbler em http://127.0.0.1:{}", config.webhook_port);
         Some(receiver)
     } else {
@@ -81,6 +83,8 @@ fn publish(
     let mut client: Option<ipc::Client> = None;
     let mut last_status = String::new();
     let mut failures = 0;
+    // O que o Discord já recebeu e quando, para só enviar o que mudou.
+    let mut last_sent: Option<(Option<Value>, Instant)> = None;
 
     loop {
         let (status, wanted): (String, Option<Value>) = if !ui.visible() {
@@ -114,14 +118,27 @@ fn publish(
             }
         };
 
-        let sent = match &mut client {
-            Some(client) => client.set_activity(wanted.as_ref()),
-            None => ipc::Client::connect(&config.application_id)
-                .and_then(|new| client.insert(new).set_activity(wanted.as_ref())),
+        // Reenvia de tempos em tempos para perceber se o Discord reiniciou.
+        let unchanged = matches!(&last_sent, Some((last, at)) if *last == wanted && at.elapsed() < INTERVAL);
+        let sent = if unchanged && client.is_some() {
+            Ok(())
+        } else {
+            // O Discord limita a frequência; avisos muito próximos viram um só envio.
+            if last_sent.as_ref().is_some_and(|(_, at)| at.elapsed() < MIN_GAP) {
+                std::thread::sleep(MIN_GAP);
+                continue;
+            }
+            last_sent = Some((wanted.clone(), Instant::now()));
+            match &mut client {
+                Some(client) => client.set_activity(wanted.as_ref()),
+                None => ipc::Client::connect(&config.application_id)
+                    .and_then(|new| client.insert(new).set_activity(wanted.as_ref())),
+            }
         };
         let status = match sent {
             Ok(()) => status,
             Err(err) => {
+                last_sent = None;
                 if err.kind() != ErrorKind::InvalidInput {
                     client = None;
                 }

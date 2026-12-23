@@ -39,6 +39,9 @@ pub struct Track {
     pub album_url: Option<String>,
     pub image_url: Option<String>,
     pub service_name: Option<String>,
+    /// Início e fim em milissegundos desde 1970, para a barra de progresso.
+    pub started_at: Option<u64>,
+    pub ends_at: Option<u64>,
 }
 
 pub struct Scrobbler {
@@ -363,7 +366,7 @@ fn parse_lastfm(json: &Value) -> Result<Option<Track>, String> {
         artist: artist.unwrap_or_else(|| "Unknown".into()),
         album: album.unwrap_or_default(),
         image_url,
-        service_name: None,
+        ..Track::default()
     }))
 }
 
@@ -410,7 +413,7 @@ fn parse_lastfm_html(html: &str) -> Result<Option<Track>, String> {
         artist_url: absolute(attr(artist, "href")),
         album_url: absolute(attr(cover, "href")),
         image_url,
-        service_name: None,
+        ..Track::default()
     }))
 }
 
