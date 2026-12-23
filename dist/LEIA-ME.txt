@@ -1,0 +1,20 @@
+music-rpc: mostre no Discord o que você ouve no navegador (Windows 64 bits)
+
+1. Crie um aplicativo em https://discord.com/developers/applications e copie o
+   Application ID.
+2. Abra o config.toml no Bloco de Notas e preencha application_id.
+3. Abra o music-rpc.exe. Um ícone aparece perto do relógio (às vezes dentro da
+   setinha ^).
+4. Nas opções do Web Scrobbler: Contas > Webhook. Dê um nome, use a URL
+   http://127.0.0.1:5757 e clique em Adicionar Webhook.
+5. Recarregue a aba da música e dê play.
+
+Clique no ícone para ver a música, desativar o status, iniciar com o Windows,
+abrir ou recarregar as configurações e sair.
+
+Para trocar o ícone da bandeja, coloque um icone.ico ao lado do music-rpc.exe.
+O executável não é assinado, então o SmartScreen pode avisar na primeira vez.
+
+Licença: GPL-3.0-or-later. Derivado do plugin MusicRichPresence do Vencord
+(Copyright (c) Sofia Lima, Vendicated e colaboradores).
+Código-fonte: https://github.com/Darkkforce/music-rpc

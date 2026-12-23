@@ -1,0 +1,63 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch: # execução manual: testa e compila sem publicar
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      # Dispensa instalar o Visual C++ Redistributable em quem baixar.
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Conferir se a tag bate com o Cargo.toml
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          if ("v$version" -ne $env:GITHUB_REF_NAME) {
+            throw "A tag é $env:GITHUB_REF_NAME, mas o Cargo.toml está na versão $version"
+          }
+
+      - name: Testar
+        run: cargo test --locked
+
+      - name: Compilar
+        run: cargo build --release --locked
+
+      - name: Empacotar
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory pacote | Out-Null
+          Copy-Item target/release/music-rpc.exe, LICENSE, dist/LEIA-ME.txt pacote
+          Copy-Item config.example.toml pacote/config.toml
+          Compress-Archive pacote/* "music-rpc-$($env:GITHUB_REF_NAME -replace '[^\w.-]', '-')-windows-x64.zip"
+
+      - name: Guardar o zip da execução manual
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v7
+        with:
+          name: music-rpc-teste
+          path: music-rpc-*.zip
+
+      - name: Publicar o release
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = (Get-Item music-rpc-*.zip).Name
+          gh release view $env:GITHUB_REF_NAME *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:GITHUB_REF_NAME $zip --clobber
+          } else {
+            gh release create $env:GITHUB_REF_NAME $zip --title $env:GITHUB_REF_NAME --generate-notes
+          }
+          exit $LASTEXITCODE
