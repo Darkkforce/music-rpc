@@ -1,4 +1,4 @@
-# 🎵 music-rpc
+# music-rpc
 
 Mostre no Discord o que você está ouvindo no navegador, **sem Last.fm Pro**.
 
