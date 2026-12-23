@@ -72,8 +72,8 @@ Todas as opções estão comentadas em [`config.example.toml`](config.example.to
 
 ## Privacidade
 
-No modo `webscrobbler`, o programa escuta apenas em `127.0.0.1` e recusa pedidos vindos de páginas da web. As informações da música são enviadas ao Discord, e quem puder ver sua atividade verá a música.
-A última música fica salva em `estado.json`, na pasta do programa, para ser recuperada ao reabrir. A extensão envia os dados de cada música quando ela começa a tocar, sem repetir enquanto ela continua. Por isso, a última música fica salva. Se você reabrir o programa ou recarregar as configurações, o status volta sem precisar pausar e dar play. O arquivo fica só no seu computador e é apagado quando você pausa.
+- No modo `webscrobbler`, o programa escuta apenas em `127.0.0.1` e recusa pedidos vindos de páginas da web. As informações da música são enviadas ao Discord, e quem puder ver sua atividade verá a música.
+- A última música fica salva em `estado.json`, na pasta do programa, para ser recuperada ao reabrir. A extensão envia os dados de cada música quando ela começa a tocar, sem repetir enquanto ela continua. Por isso, a última música fica salva. Se você reabrir o programa ou recarregar as configurações, o status volta sem precisar pausar e dar play. O arquivo fica só no seu computador e é apagado quando você pausa.
 
 ## Compilar do código
 
