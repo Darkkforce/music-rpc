@@ -71,6 +71,7 @@ You need Windows, [Discord Phoenix](https://sunbird.tools/phoenix/) with [Sunbir
 - Seeking without pausing leaves the progress bar off until the next pause or track.
 - Closed-tab detection needs the site to appear in the Windows media controls.
 - Songs that started while the program was closed only show after pause and play.
+- With the Sunbird plugin, the status may take a few more seconds to update compared to the app.
 
 ## Privacy
 
