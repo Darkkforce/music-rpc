@@ -1,5 +1,7 @@
 # scrobbler-status
 
+**Português** | [English](README.en.md)
+
 Plugin Sunbird (Windows x86-64) que mostra no Discord a música reconhecida pelo Web Scrobbler. Licença EUPL-1.2.
 
 ## Divisão do trabalho
