@@ -1,32 +1,34 @@
-# Idioma / Language: "pt" ou "en"
+# Idioma / Language: "pt" ou / or "en"
 language = "pt"
 
-# ID do seu aplicativo: https://discord.com/developers/applications > New Application > Application ID
+# ID do seu aplicativo / Your application ID: https://discord.com/developers/applications > New Application > Application ID
 application_id = ""
 
-# "webscrobbler", "lastfm", "listenbrainz" ou "listenbrainz-compatible"
+# "webscrobbler", "lastfm", "listenbrainz" ou / or "listenbrainz-compatible"
 backend = "webscrobbler"
-webhook_port = 5757             # só para "webscrobbler"
+webhook_port = 5757             # só / only "webscrobbler"
 username = ""
 
 # Só para o Last.fm. Vazio: o programa lê a página do seu perfil.
+# Last.fm only. Empty: the program reads your profile page.
 api_key = ""
 
-# Só para "listenbrainz-compatible"
+# Só para / Only for "listenbrainz-compatible"
 instance_base_url = ""
 instance_api_url = ""
 
-share_username = false          # botão com o link do seu perfil
-clickable_links = true          # links na música, artista e álbum
-hide_when_spotify_open = false  # esconde sempre que o Spotify.exe estiver aberto
-listening_status = true         # true: "Ouvindo"; false: "Jogando"
+share_username = false          # botão com o link do seu perfil | button linking to your profile
+clickable_links = true          # links na música, artista e álbum | links on song, artist and album
+hide_when_spotify_open = false  # esconde sempre que o Spotify.exe estiver aberto | hide while Spotify.exe is open
+listening_status = true         # true: "Ouvindo"; false: "Jogando" | true: "Listening"; false: "Playing"
 
-status_name = "some music"      # aceita {artist}, {album} e {title}
-# "status-name", "service-name", "artist-first", "song-first", "artist", "song" ou "album"
+status_name = "some music"      # aceita / accepts {artist}, {album}, {title}
+# "status-name", "service-name", "artist-first", "song-first", "artist", "song" ou / or "album"
 name_format = "status-name"
-status_display = "artist"       # na lista de membros: "off", "artist" ou "track"
+status_display = "artist"       # na lista de membros: "off", "artist" ou "track" | in the member list: "off", "artist" or "track"
 
 show_album_cover = true
 # Opcionais: link https de uma imagem, ou nome de um asset do seu aplicativo
-fallback_image = ""             # quando não há capa
-logo_image = ""                 # ícone pequeno sobre a capa
+# Optional: https image link, or the name of an asset of your application
+fallback_image = ""             # quando não há capa | when there is no cover
+logo_image = ""                 # ícone pequeno sobre a capa | small icon over the cover

@@ -77,4 +77,4 @@ If you rebuild the DLL, publish it, write its SHA-256 to `native.sha256`, update
 
 ## License
 
-[EUPL-1.2](LICENSE). Sources consulted during development are listed in [FONTES.md](FONTES.md).
+[EUPL-1.2](LICENSE). Sources consulted during development are listed in [SOURCES.md](SOURCES.md).
