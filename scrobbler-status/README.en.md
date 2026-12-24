@@ -1,5 +1,7 @@
 # scrobbler-status
 
+[Português](README.md) | **English**
+
 A [Sunbird](https://sunbird.tools/) plugin for Windows that shows the music recognized by [Web Scrobbler](https://webscrobbler.com/) as your Discord status. No Last.fm Pro and no separate app.
 
 ```
