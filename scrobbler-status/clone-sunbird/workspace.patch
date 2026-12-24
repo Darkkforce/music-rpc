@@ -1,0 +1,24 @@
+diff --git a/crates/plugin-harness/tests/plugins/main.rs b/crates/plugin-harness/tests/plugins/main.rs
+index eb831ca..16a11b4 100644
+--- a/crates/plugin-harness/tests/plugins/main.rs
++++ b/crates/plugin-harness/tests/plugins/main.rs
+@@ -70,6 +70,7 @@ mod read_all;
+ mod reverse_image_search;
+ mod role_color_everywhere;
+ mod scroll_speed_fix;
++mod scrobbler_status;
+ mod send_and_forget;
+ mod send_timestamps;
+ mod server_list_indicators;
+diff --git a/plugins/Cargo.toml b/plugins/Cargo.toml
+index 50c7b25..99a9ffd 100644
+--- a/plugins/Cargo.toml
++++ b/plugins/Cargo.toml
+@@ -63,6 +63,7 @@ members  = [
+   "quick-mention",
+   "read-all",
+   "reverse-image-search",
++  "scrobbler-status",
+   "scroll-speed-fix",
+   "send-and-forget",
+   "send-timestamps",

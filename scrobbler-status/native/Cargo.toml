@@ -1,0 +1,21 @@
+[package]
+name    = "sunbird_scrobbler_native"
+version = "0.1.0"
+edition = "2024"
+license = "EUPL-1.2"
+publish = false
+
+[lib]
+crate-type = [ "cdylib", "rlib" ]
+
+[dependencies]
+serde_json = "1"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [ "Media_Control", "Win32_System_Pipes", "Win32_Foundation" ] }
+
+[profile.release]
+lto   = true
+strip = true
+
+[workspace]

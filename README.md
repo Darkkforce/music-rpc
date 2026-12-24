@@ -17,7 +17,8 @@ Web Scrobbler  ──►  music-rpc (no seu PC)  ──►  Discord
 | | Programa (`.exe`) | Plugin para Sunbird (experimental) |
 | --- | --- | --- |
 | Onde roda | Na bandeja do Windows | Dentro do Discord Phoenix |
-| Configuração | `config.toml` e menu da bandeja | Application ID e porta, nas configurações do plugin |
+| Configuração | `config.toml` e menu da bandeja | Application ID, porta e idioma, nas configurações do plugin |
+| Licença | GPL-3.0-or-later | EUPL-1.2 |
 | Fontes de música | Web Scrobbler, Last.fm e ListenBrainz | Só Web Scrobbler |
 
 Use **apenas um dos dois por vez**, pois ambos usam a porta `5757`.
@@ -82,19 +83,17 @@ Todas as opções estão comentadas em [`config.example.toml`](config.example.to
 
 ## Plugin para Sunbird (experimental)
 
-Você precisa do Windows, do [Discord Phoenix](https://sunbird.tools/phoenix/) com o [Sunbird](https://sunbird.tools/) instalado e do Web Scrobbler no navegador.
+Você precisa do Windows 64 bits, do [Discord Phoenix](https://sunbird.tools/phoenix/) com o [Sunbird](https://sunbird.tools/) e do Web Scrobbler no navegador.
 
 > Modificar o cliente do Discord contraria os termos de uso dele. Use o plugin por sua conta e risco.
 
-1. Feche o `music-rpc.exe`, se estiver aberto, pelo ícone da bandeja.
-2. Baixe o `music-rpc.js` na página de **Releases**.
-3. No Discord, abra **Configurações → Sunbird** e instale o plugin a partir do arquivo.
-4. Aceite a permissão de **código nativo**. O plugin baixa a `music_rpc_sunbird.dll` do release e confere o hash dela.
-5. Nas configurações do plugin, preencha o **Application ID**, criado no [Discord Developer Portal](https://discord.com/developers/applications).
-6. No Web Scrobbler, em **Contas → Webhook**, adicione a URL `http://127.0.0.1:5757`. Se você já usava o programa, o webhook é o mesmo.
-7. Recarregue a aba da música e dê play.
+1. Feche o `music-rpc.exe` e desative o plugin antigo (`music-rpc.js`), se estiverem ativos.
+2. Baixe o `scrobbler-status.wasm` na página de **Releases**.
+3. No Discord, abra **Configurações → Sunbird** e instale o arquivo.
+4. Aceite a permissão de **código nativo**. O plugin baixa a DLL do release e confere o hash dela.
+5. Preencha o **Application ID** e siga o **Guia de uso** do plugin.
 
-Cerca de 5 segundos após iniciar, o plugin mostra um aviso com o estado atual ou o erro. Se mudar a porta, mude também a URL no Web Scrobbler.
+O código fica em [`scrobbler-status`](scrobbler-status).
 
 ## Limitações
 
@@ -107,7 +106,7 @@ Cerca de 5 segundos após iniciar, o plugin mostra um aviso com o estado atual o
 ## Privacidade
 
 - No modo `webscrobbler`, o programa escuta apenas em `127.0.0.1` e recusa pedidos vindos de páginas da web. As informações da música são enviadas ao Discord, e quem puder ver sua atividade verá a música.
-- A extensão envia os dados de cada música só quando ela começa a tocar. Por isso, a última fica salva em `estado.json`, para o status voltar ao reabrir sem precisar pausar e dar play. O arquivo fica só no seu computador e é apagado quando você pausa. No programa, ele fica na pasta do `.exe`; no plugin, em `%LOCALAPPDATA%\music-rpc-sunbird`.
+- A extensão envia os dados de cada música só quando ela começa a tocar. Por isso, a última fica salva em `estado.json`, para o status voltar ao reabrir sem precisar pausar e dar play. O arquivo fica só no seu computador e é apagado quando você pausa. No programa, ele fica na pasta do `.exe`. O plugin não grava esse arquivo.
 
 ## Compilar do código
 
@@ -120,16 +119,12 @@ cargo build --release
 
 O executável fica em `target/release/music-rpc.exe`. Copie `config.example.toml` para a mesma pasta com o nome `config.toml`.
 
-Para compilar a DLL do plugin:
-
-```sh
-cargo build --release --manifest-path plugin/Cargo.toml
-```
-
-Ela fica em `plugin/target/release/`. Para gerar o `music-rpc.js`, copie `plugin/music-rpc.template.js`, ajuste `URL_DLL` para o endereço onde a DLL será publicada e troque `__SHA256__` pelo hash SHA-256 dela.
+O plugin é compilado dentro de um clone do Sunbird. Veja o [README dele](scrobbler-status/README.md).
 
 ## Créditos e licença
 
 Derivado do plugin **MusicRichPresence** do [Vencord](https://github.com/Vendicated/Vencord) (Copyright © Sofia Lima, Vendicated e colaboradores). Distribuído sob a licença [GPL-3.0-or-later](LICENSE).
+
+O plugin, na pasta `scrobbler-status`, é um código separado, sob a licença [EUPL-1.2](scrobbler-status/LICENSE).
 
 Este projeto não é afiliado ao Discord, ao Last.fm, ao ListenBrainz nem ao Web Scrobbler.

@@ -53,17 +53,17 @@ All options are listed in [`config.example.toml`](config.example.toml). After ed
 
 ## Sunbird plugin (experimental)
 
-You need Windows, [Discord Phoenix](https://sunbird.tools/phoenix/) with [Sunbird](https://sunbird.tools/) and Web Scrobbler.
+You need 64-bit Windows, [Discord Phoenix](https://sunbird.tools/phoenix/) with [Sunbird](https://sunbird.tools/) and Web Scrobbler.
 
 > Modifying the Discord client is against its Terms of Service. Use the plugin at your own risk.
 
-1. Quit `music-rpc.exe` if it is running.
-2. Download `music-rpc.js` from **Releases**.
-3. In Discord, open **Settings → Sunbird** and install the plugin from the file.
+1. Quit `music-rpc.exe` and disable the old plugin (`music-rpc.js`) if they are running.
+2. Download `scrobbler-status.wasm` from **Releases**.
+3. In Discord, open **Settings → Sunbird** and install the file.
 4. Accept the **native code** permission. The plugin downloads the DLL from the release and checks its hash.
-5. In the plugin settings, fill in the **Application ID** and set the language to `en`.
-6. Add the `http://127.0.0.1:5757` webhook in Web Scrobbler.
-7. Reload the music tab and press play.
+5. Fill in the **Application ID** and follow the plugin's **usage guide**.
+
+The source is in [`scrobbler-status`](scrobbler-status).
 
 ## Limitations
 
@@ -75,16 +75,17 @@ You need Windows, [Discord Phoenix](https://sunbird.tools/phoenix/) with [Sunbir
 
 ## Privacy
 
-The program listens only on `127.0.0.1` and rejects requests from web pages. Song details are sent to Discord, so anyone who can see your activity sees them. The last song is saved locally in `estado.json`, so the status comes back after a restart, and is deleted when you pause.
+The program listens only on `127.0.0.1` and rejects requests from web pages. Song details are sent to Discord, so anyone who can see your activity sees them. The program saves the last song locally in `estado.json`, so the status comes back after a restart, and is deleted when you pause.
 
 ## Building
 
 ```sh
 cargo test
 cargo build --release
-cargo build --release --manifest-path plugin/Cargo.toml
 ```
 
 ## Credits and license
+
+The plugin in `scrobbler-status` is separate code under [EUPL-1.2](scrobbler-status/LICENSE). The rest of the repository is described below.
 
 Based on the **MusicRichPresence** plugin from [Vencord](https://github.com/Vendicated/Vencord) (Copyright © Sofia Lima, Vendicated and contributors). Licensed under [GPL-3.0-or-later](LICENSE). Not affiliated with Discord, Last.fm, ListenBrainz or Web Scrobbler.

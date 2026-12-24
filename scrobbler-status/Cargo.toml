@@ -1,0 +1,13 @@
+[package]
+name              = "scrobbler-status"
+version           = "0.1.0"
+license           = "EUPL-1.2"
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = [ "cdylib", "rlib" ]
+
+[dependencies]
+sunbird-sdk = { workspace = true }
+serde_json  = "1"
