@@ -63,7 +63,7 @@ You need 64-bit Windows, [Discord Phoenix](https://sunbird.tools/phoenix/) with 
 4. Accept the **native code** permission. The plugin downloads the DLL from the release and checks its hash.
 5. Fill in the **Application ID** and follow the plugin's **usage guide**.
 
-The source is in [`scrobbler-status`](scrobbler-status).
+See the [plugin documentation](scrobbler-status/README.en.md).
 
 ## Limitations
 
