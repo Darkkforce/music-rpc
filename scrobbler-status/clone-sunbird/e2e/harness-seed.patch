@@ -1,0 +1,20 @@
+diff --git a/crates/plugin-harness/src/session.rs b/crates/plugin-harness/src/session.rs
+index ea73010..591d8b0 100644
+--- a/crates/plugin-harness/src/session.rs
++++ b/crates/plugin-harness/src/session.rs
+@@ -164,6 +164,15 @@ impl Session {
+             .map_err(|source| Error::Io { path, source })?;
+       }
+ 
++      if let Ok(seed) = env::var("E2E_SEED") {
++         fs::create_dir_all(home.join("native")).unwrap();
++         for entry in fs::read_dir(Path::new(&seed).join("native")).unwrap() {
++            let entry = entry.unwrap();
++            fs::copy(entry.path(), home.join("native").join(entry.file_name())).unwrap();
++         }
++         fs::copy(Path::new(&seed).join("native.json"), home.join("native.json")).unwrap();
++      }
++
+       RECORDER.run_as(host);
+ 
+       let start = |err: phoenix_runtime::Error| Error::Start(err.to_string());

@@ -19,7 +19,7 @@ Web Scrobbler  ──►  music-rpc (no seu PC)  ──►  Discord
 | Onde roda | Na bandeja do Windows | Dentro do Discord Phoenix |
 | Configuração | `config.toml` e menu da bandeja | Application ID, porta e idioma, nas configurações do plugin |
 | Licença | GPL-3.0-or-later | EUPL-1.2 |
-| Fontes de música | Web Scrobbler, Last.fm e ListenBrainz | Só Web Scrobbler |
+| Fontes de música | Web Scrobbler, Last.fm e ListenBrainz | Web Scrobbler, ListenBrainz ou Last.fm (com chave própria) |
 
 Use **apenas um dos dois por vez**, pois ambos usam a porta `5757`.
 
@@ -83,17 +83,17 @@ Todas as opções estão comentadas em [`config.example.toml`](config.example.to
 
 ## Plugin para Sunbird (experimental)
 
-Você precisa do Windows 64 bits, do [Discord Phoenix](https://sunbird.tools/phoenix/) com o [Sunbird](https://sunbird.tools/) e do Web Scrobbler no navegador.
+Você precisa do Windows 64 bits, do [Discord Phoenix](https://sunbird.tools/phoenix/) com o [Sunbird](https://sunbird.tools/). Por padrão a música vem do Web Scrobbler no navegador; também dá para usar o ListenBrainz ou o Last.fm (que exige uma chave própria, com Last.fm Pro).
 
 > Modificar o cliente do Discord contraria os termos de uso dele. Use o plugin por sua conta e risco.
 
 1. Feche o `music-rpc.exe` e desative o plugin antigo (`music-rpc.js`), se estiverem ativos.
 2. Baixe o `scrobbler-status.wasm` na página de **Releases**.
 3. No Discord, abra **Configurações → Sunbird** e instale o arquivo.
-4. Aceite a permissão de **código nativo**. O plugin baixa a DLL do release e confere o hash dela.
+4. Aceite as permissões de **código nativo** e **acesso à rede (HTTP)**. O plugin baixa a DLL do release e confere o hash dela.
 5. Preencha o **Application ID** e siga o **Guia de uso** do plugin.
 
-O código fica em [`scrobbler-status`](scrobbler-status).
+Nas configurações também dá para escolher a fonte da música e adicionar um botão para o seu perfil (Last.fm, ListenBrainz ou Libre.fm). Veja a [documentação do plugin](scrobbler-status/README.md).
 
 ## Limitações
 

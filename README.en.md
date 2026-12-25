@@ -18,7 +18,7 @@ Web Scrobbler  ──►  music-rpc (on your PC)  ──►  Discord
 | --- | --- | --- |
 | Runs | In the Windows tray | Inside Discord Phoenix |
 | Settings | `config.toml` and tray menu | Application ID, port and language |
-| Music sources | Web Scrobbler, Last.fm, ListenBrainz | Web Scrobbler only |
+| Music sources | Web Scrobbler, Last.fm, ListenBrainz | Web Scrobbler, ListenBrainz or Last.fm (own key) |
 
 Use **only one at a time**, since both use port `5757`.
 
@@ -53,17 +53,17 @@ All options are listed in [`config.example.toml`](config.example.toml). After ed
 
 ## Sunbird plugin (experimental)
 
-You need 64-bit Windows, [Discord Phoenix](https://sunbird.tools/phoenix/) with [Sunbird](https://sunbird.tools/) and Web Scrobbler.
+You need 64-bit Windows, [Discord Phoenix](https://sunbird.tools/phoenix/) with [Sunbird](https://sunbird.tools/). By default the music comes from Web Scrobbler in your browser; ListenBrainz or Last.fm (your own key, requires Last.fm Pro) also work.
 
 > Modifying the Discord client is against its Terms of Service. Use the plugin at your own risk.
 
 1. Quit `music-rpc.exe` and disable the old plugin (`music-rpc.js`) if they are running.
 2. Download `scrobbler-status.wasm` from **Releases**.
 3. In Discord, open **Settings → Sunbird** and install the file.
-4. Accept the **native code** permission. The plugin downloads the DLL from the release and checks its hash.
+4. Accept the **native code** and **network access (HTTP)** permissions. The plugin downloads the DLL from the release and checks its hash.
 5. Fill in the **Application ID** and follow the plugin's **usage guide**.
 
-See the [plugin documentation](scrobbler-status/README.en.md).
+The settings also let you choose the music source and add a button to your profile (Last.fm, ListenBrainz or Libre.fm). See the [plugin documentation](scrobbler-status/README.en.md).
 
 ## Limitations
 

@@ -28,3 +28,33 @@ Close Discord completely and run `smoke.exe <dll file>` (built from `native/smok
 | 10 | On a web page, in the console: `fetch('http://127.0.0.1:5757',{method:'POST',mode:'no-cors',body:'x'})` | Status does not change | |
 | 11 | Change the language and the port | Texts change; the new port responds | |
 | 12 | Repeat 2 and 3 in Firefox, if you use it | Same result | |
+
+## Version 0.2.0: profile button and sources
+Start with no new setting filled in and repeat steps 1 to 7: nothing should differ.
+
+| # | Step | Expected | OK? |
+|---|---|---|---|
+| 13 | Update from 0.1.0 | Sunbird asks for the network (HTTP) permission; after allowing, steps 2 to 4 work | |
+| 14 | Choose Last.fm in "Profile button", enter the user, play a song | A second account sees the button and it opens the right profile | |
+| 15 | Same with ListenBrainz, then Libre.fm (use a user name with a space or accent if you have one) | Right profile page | |
+| 16 | Set "Profile button" to None | Button disappears | |
+| 17 | Switch the language to English and back | Button and settings show only the chosen language | |
+| 18 | Source ListenBrainz, enter the user, play something that sends "playing now" | Track within about 15 s; no progress bar | |
+| 19 | Stop the music | Status clears once ListenBrainz drops "playing now" (within about 10 s of that) | |
+| 20 | Type a user that does not exist | "State and errors" says the user was not found | |
+| 21 | Source Last.fm, enter user and key, play | Track within about 1 minute; cover if Last.fm has one | |
+| 22 | Stop the music | Status clears within about 30 s of Last.fm dropping "now playing" | |
+| 23 | Enter a wrong key | "State and errors" says the key is invalid or refused | |
+| 24 | Disconnect the network for 2 minutes, then reconnect | Status clears, then returns (retries take up to 5 minutes) | |
+| 25 | Back to Web Scrobbler, play | Works as before, with time bar | |
+| 26 | Press "powered by AudioScrobbler" | last.fm opens | |
+| 27 | Restart Discord | Source, users and key are still there | |
+
+### Check the Last.fm reply fields
+The JSON field names were assumed (the official sample is XML). While a song plays, run the line below with your user and key, and do not share the key.
+
+```sh
+curl "https://ws.audioscrobbler.com/2.0/?method=user.getrecenttracks&user=USER&api_key=KEY&format=json&limit=1"
+```
+
+Expected: `recenttracks.track[0]` with `name`, `artist."#text"`, `album."#text"`, `image[]."#text"` and `"@attr".nowplaying = "true"`.

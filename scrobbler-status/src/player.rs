@@ -197,36 +197,41 @@ impl Player {
    #[must_use]
    pub fn activity(&self) -> Option<Value> {
       let playing = self.now.as_ref().filter(|p| !p.hidden)?;
-      let track = &playing.track;
-      // With no cover there is nothing to hang the album text on, so it joins the artist.
-      let state = match (&track.art, &track.album) {
-         (None, Some(album)) => format!("{} · {album}", track.artist),
-         _ => track.artist.clone(),
-      };
-      let mut activity = json!({
-         "type": 2,
-         "status_display_type": 1,
-         "details": fit(&track.title),
-         "state": fit(&state),
-      });
-      if let Some(art) = &track.art {
-         let mut assets = Map::new();
-         assets.insert("large_image".into(), json!(art));
-         if let Some(album) = &track.album {
-            assets.insert("large_text".into(), json!(fit(album)));
-         }
-         activity["assets"] = assets.into();
-      }
-      // A resume without a position would show a wrong time, so it shows none.
-      if let Some(position) = track.position {
-         let start = playing.since.saturating_sub(position);
-         activity["timestamps"] = json!({ "start": start / 1000 });
-         if let Some(duration) = track.duration {
-            activity["timestamps"]["end"] = json!((start + duration) / 1000);
-         }
-      }
-      Some(activity)
+      Some(compose(&playing.track, playing.since))
    }
+}
+
+/// The activity for `track`, reported as playing at `since`.
+#[must_use]
+pub fn compose(track: &Track, since: u64) -> Value {
+   // With no cover there is nothing to hang the album text on, so it joins the artist.
+   let state = match (&track.art, &track.album) {
+      (None, Some(album)) => format!("{} · {album}", track.artist),
+      _ => track.artist.clone(),
+   };
+   let mut activity = json!({
+      "type": 2,
+      "status_display_type": 1,
+      "details": fit(&track.title),
+      "state": fit(&state),
+   });
+   if let Some(art) = &track.art {
+      let mut assets = Map::new();
+      assets.insert("large_image".into(), json!(art));
+      if let Some(album) = &track.album {
+         assets.insert("large_text".into(), json!(fit(album)));
+      }
+      activity["assets"] = assets.into();
+   }
+   // A resume without a position would show a wrong time, so it shows none.
+   if let Some(position) = track.position {
+      let start = since.saturating_sub(position);
+      activity["timestamps"] = json!({ "start": start / 1000 });
+      if let Some(duration) = track.duration {
+         activity["timestamps"]["end"] = json!((start + duration) / 1000);
+      }
+   }
+   activity
 }
 
 /// Discord takes 5 activity updates per 20 seconds.
