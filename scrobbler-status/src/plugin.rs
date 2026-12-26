@@ -383,7 +383,7 @@ struct ScrobblerStatus;
    grants: [native, http],
    description: "Shows the music you are listening to as your Discord status",
    version: "0.3.0",
-   author: "Igor",
+   author: "Darkkforce",
    platform: "windows-x86_64",
 )]
 impl Plugin for ScrobblerStatus {
