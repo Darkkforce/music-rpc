@@ -74,8 +74,8 @@ pub fn parse(body: &str) -> Option<Notice> {
             title,
             artist:   pick("artist")?,
             album:    pick("album"),
-            art:      text(&parsed["trackArt"])
-               .or_else(|| text(&song["metadata"]["trackArtUrl"]))
+            art:      text(&song["metadata"]["trackArtUrl"])
+               .or_else(|| text(&parsed["trackArt"]))
                .filter(|url| url.starts_with("https://") && url.len() <= 256),
             duration: millis(&parsed["duration"])
                .or_else(|| millis(&processed["duration"]))
@@ -290,6 +290,16 @@ mod tests {
       assert_eq!(activity["state"], "Ben");
       assert_eq!(activity["assets"]["large_text"], "Gold");
       assert_eq!(activity["timestamps"], json!({"start": 98, "end": 298}));
+   }
+
+   #[test]
+   fn album_cover_wins_over_the_site_image() {
+      let event = body("nowplaying", 1, 10, json!(200))
+         .replace("\"isPlaying\"", "\"trackArt\":\"https://example.com/wide.jpg\",\"isPlaying\"");
+      let mut player = Player::default();
+      player.apply(parse(&event).unwrap(), 100_000);
+      let activity = player.activity().unwrap();
+      assert_eq!(activity["assets"]["large_image"], "https://example.com/a.jpg");
    }
 
    #[test]

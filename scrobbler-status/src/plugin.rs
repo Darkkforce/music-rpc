@@ -382,7 +382,7 @@ struct ScrobblerStatus;
 #[sunbird_sdk::plugin(
    grants: [native, http],
    description: "Shows the music you are listening to as your Discord status",
-   version: "0.3.0",
+   version: "0.3.1",
    author: "Darkkforce",
    platform: "windows-x86_64",
 )]
