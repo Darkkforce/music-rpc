@@ -4,6 +4,7 @@
 use std::cell::RefCell;
 
 use crate::{
+   links,
    online::{self, Config, Online, Problem, Request, Source},
    player::{self, Limiter, Player},
    text::{self, EN, PT},
@@ -14,7 +15,7 @@ use sunbird::plugin::{
    http,
    log::{Level, write},
    native,
-   settings::{self, Choice, Kind, Select, Spec},
+   settings::{self, Choice, Kind, Select, Spec, SwitchSpec},
    ui::{Component, Dialog, DialogSize, Mounted, Node, Space, Stack, Align, Text, TextStyle, open_dialog},
 };
 
@@ -78,6 +79,11 @@ fn config() -> Config {
    Config { source, user, key }
 }
 
+/// On unless switched off.
+fn links_on() -> bool {
+   !matches!(settings::get("links"), settings::Value::Switch(false))
+}
+
 /// The label and link of the profile button, when one is configured.
 fn profile() -> Option<(&'static str, String)> {
    let service = setting("profileService", "none");
@@ -139,6 +145,10 @@ fn define_page() {
    if setting("profileService", "none") != "none" {
       specs.push(spec("profileUser", t.profile_user, None, text()));
    }
+   specs.push(spec("links", t.links, Some(t.links_help), Kind::Switch(SwitchSpec {
+      default: true,
+      holds:   None,
+   })));
    specs.push(spec("language", t.language, None, select(&[("pt", "Português"), ("en", "English")])));
    specs.push(spec("guide", t.guide, None, Kind::Button(None)));
    specs.push(spec("state", t.state, None, Kind::Button(None)));
@@ -241,6 +251,15 @@ fn step(library: u32) -> Option<Request> {
          Source::Scrobbler => s.player.activity(),
          _ => s.online.track().map(|track| player::compose(track, time)),
       });
+      let track = match source {
+         Source::Scrobbler => s.player.playing(),
+         _ => s.online.track(),
+      };
+      if links_on()
+         && let (Some(activity), Some(track)) = (activity.as_mut(), track)
+      {
+         links::add(activity, &track.links);
+      }
       if let Some(activity) = activity.as_mut()
          && let Some((label, url)) = profile()
       {
@@ -363,7 +382,7 @@ struct ScrobblerStatus;
 #[sunbird_sdk::plugin(
    grants: [native, http],
    description: "Shows the music you are listening to as your Discord status",
-   version: "0.2.0",
+   version: "0.3.0",
    author: "Igor",
    platform: "windows-x86_64",
 )]

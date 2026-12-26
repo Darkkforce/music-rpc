@@ -19,9 +19,54 @@ fn web_event(title: &str) {
    fs::write(format!("/tmp/e2e/events-{}", std::process::id()), json!([body]).to_string()).unwrap();
 }
 const LB: &str = "https://api.listenbrainz.org/1/user/rob/playing-now";
-const FM: &str = "https://ws.audioscrobbler.com/2.0/?method=user.getrecenttracks&user=rj&api_key=abc123&format=json&limit=1";
+const FM: &str = "https://ws.audioscrobbler.com/2.0/?method=user.getrecenttracks&user=rj&api_key=abc123&format=json&limit=1&extended=1";
 fn lb(title: &str) -> Value { json!({"payload":{"count":1,"playing_now":true,"listens":[{"track_metadata":{"track_name":title,"artist_name":"Band"}}]}}) }
 fn state(app: &App) -> Vec<String> { app.setting("state").press(); app.page().texts().iter().map(|s| s.to_string()).collect() }
+
+const RECORDING: &str = "30d08f4c-d825-4ae1-b79c-44242cddd7c0";
+const GROUP: &str = "1d98b0bc-5832-49d2-a93e-463032631a2f";
+const ARTIST: &str = "db92a151-1ac2-438b-bc43-b82e149ddd50";
+
+scenario!(web_scrobbler_links_and_switch, |app| {
+   app.setting("appId").text("123456789012345678");
+   until("server", 5, || log().iter().any(|l| l.starts_with("start ")));
+   let body = json!({"eventName":"nowplaying","time":10,"data":{"song":{
+      "parsed":{"track":"Linked","artist":"Ben","duration":200,"currentTime":2,"isPlaying":true,"originUrl":"https://youtu.be/x"},
+      "processed":{},
+      "metadata":{"trackArtUrl":"https://example.com/c.png","trackUrl":"https://www.last.fm/music/Ben/_/Linked",
+                  "artistUrl":"https://www.last.fm/music/Ben","albumUrl":"https://www.last.fm/music/Ben/Gold"},
+      "controllerTabId":1}}}).to_string();
+   fs::write(format!("/tmp/e2e/events-{}", std::process::id()), json!([body]).to_string()).unwrap();
+   until("track", 8, || last()["activity"]["details"] == "Linked");
+   let activity = last()["activity"].clone();
+   assert_eq!(activity["details_url"], "https://www.last.fm/music/Ben/_/Linked");
+   assert_eq!(activity["state_url"], "https://www.last.fm/music/Ben");
+   assert_eq!(activity["assets"]["large_url"], "https://www.last.fm/music/Ben/Gold");
+   assert!(!activity.to_string().contains("youtu"), "{activity}");
+   app.setting("links").switch(false);
+   until("off", 8, || last()["activity"].get("details_url").is_none());
+   let off = last()["activity"].clone();
+   assert!(off.get("state_url").is_none() && off["assets"].get("large_url").is_none(), "{off}");
+   assert_eq!(off["details"], "Linked");
+   app.setting("links").switch(true);
+   until("on", 8, || last()["activity"]["details_url"].is_string());
+});
+
+scenario!(listenbrainz_links, |app| {
+   app.web(LB, 200, &json!({"payload":{"count":1,"playing_now":true,"listens":[{"track_metadata":{
+      "track_name":"With Ids","artist_name":"Band",
+      "additional_info":{"recording_mbid":RECORDING,"artist_mbids":[ARTIST],"release_group_mbid":GROUP,"origin_url":"https://youtu.be/x"},
+      "mbid_mapping":{"caa_id":1,"caa_release_mbid":GROUP}}}]}}));
+   app.setting("appId").text("123456789012345678");
+   app.setting("source").pick("listenbrainz");
+   app.setting("lbUser").text("rob");
+   until("track", 10, || last()["activity"]["details"] == "With Ids");
+   let activity = last()["activity"].clone();
+   assert_eq!(activity["details_url"], format!("https://musicbrainz.org/recording/{RECORDING}"));
+   assert_eq!(activity["state_url"], format!("https://listenbrainz.org/artist/{ARTIST}/"));
+   assert_eq!(activity["assets"]["large_url"], format!("https://listenbrainz.org/album/{GROUP}/"));
+   assert!(!activity.to_string().contains("youtu"), "{activity}");
+});
 
 scenario!(web_scrobbler_is_unchanged, |app| {
    app.setting("appId").text("123456789012345678");
@@ -30,6 +75,7 @@ scenario!(web_scrobbler_is_unchanged, |app| {
    until("track", 8, || last()["activity"]["details"] == "Stand By Me");
    let sent = last();
    assert!(sent["activity"].get("buttons").is_none(), "{sent}");
+   assert!(sent["activity"].get("details_url").is_none() && sent["activity"].get("state_url").is_none(), "{sent}");
    assert!(sent["activity"]["timestamps"]["end"].is_u64(), "{sent}");
    assert!(app.fetched().is_empty());
    app.setting("profileService").pick("librefm");
@@ -65,13 +111,16 @@ scenario!(listenbrainz_end_to_end, |app| {
 });
 
 scenario!(lastfm_end_to_end, |app| {
-   app.web(FM, 200, &json!({"recenttracks":{"track":[{"name":"From FM","artist":{"#text":"Cher"},"album":{"#text":"Alb"},"image":[{"size":"large","#text":"https://example.com/l.png"}],"@attr":{"nowplaying":"true"}}]}}));
+   app.web(FM, 200, &json!({"recenttracks":{"track":[{"name":"From FM","url":"www.last.fm/music/Cher/_/From+FM","artist":{"name":"Cher","url":"https://www.last.fm/music/Cher"},"album":{"#text":"Alb"},"image":[{"size":"large","#text":"https://example.com/l.png"}],"@attr":{"nowplaying":"true"}}]}}));
    app.setting("appId").text("123456789012345678");
    app.setting("source").pick("lastfm");
    app.setting("lastfmUser").text("rj");
    app.setting("lastfmKey").text("abc123");
    until("track", 10, || last()["activity"]["details"] == "From FM");
    assert_eq!(last()["activity"]["assets"]["large_image"], "https://example.com/l.png");
+   assert_eq!(last()["activity"]["details_url"], "https://www.last.fm/music/Cher/_/From+FM");
+   assert_eq!(last()["activity"]["state_url"], "https://www.last.fm/music/Cher");
+   assert!(last()["activity"]["assets"].get("large_url").is_none());
    assert_eq!(app.fetched(), [FM]);
    sleep(Duration::from_secs(5));
    assert_eq!(app.fetched().len(), 1, "30 s between requests");

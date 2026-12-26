@@ -7,6 +7,8 @@ use std::collections::{BTreeMap, VecDeque};
 
 use serde_json::{Map, Value, json};
 
+use crate::links::{self, Links, Page};
+
 /// Slack after the predicted end of a track.
 pub const GRACE_MS: u64 = 15_000;
 /// Cap for a track with no duration that Windows never reported.
@@ -25,6 +27,7 @@ pub struct Track {
    pub art:      Option<String>,
    pub duration: Option<u64>,
    pub position: Option<u64>,
+   pub links:    Links,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -62,6 +65,10 @@ pub fn parse(body: &str) -> Option<Notice> {
             return None;
          }
          let title = pick("track")?;
+         // Only the metadata's Last.fm addresses; `originUrl` is where the music plays.
+         let page = |key: &str, page| {
+            text(&song["metadata"][key]).and_then(|url| links::lastfm(&url, page))
+         };
          Event::Playing(Track {
             parsed:   text(&parsed["track"]).unwrap_or_else(|| title.clone()),
             title,
@@ -74,6 +81,11 @@ pub fn parse(body: &str) -> Option<Notice> {
                .or_else(|| millis(&processed["duration"]))
                .filter(|&d| d > 0),
             position: millis(&parsed["currentTime"]),
+            links:    Links {
+               track:  page("trackUrl", Page::Track),
+               artist: page("artistUrl", Page::Artist),
+               album:  page("albumUrl", Page::Album),
+            },
          })
       },
       _ => return None,
@@ -348,5 +360,39 @@ mod tests {
       assert!((0..5).all(|i| limiter.allow(i)));
       assert!(!limiter.allow(19_999));
       assert!(limiter.allow(20_000));
+   }
+
+   fn linked(metadata: Value) -> Links {
+      let raw = json!({"eventName": "nowplaying", "data": {"song": {
+         "parsed": {"track": "Stand By Me", "artist": "Ben", "isPlaying": true,
+                    "originUrl": "https://youtu.be/1pYg6pWwELg"},
+         "processed": {}, "metadata": metadata}}})
+      .to_string();
+      match parse(&raw).unwrap().event {
+         Event::Playing(track) => track.links,
+         Event::Paused => unreachable!(),
+      }
+   }
+
+   #[test]
+   fn links_come_from_the_lastfm_addresses_in_the_metadata() {
+      let links = linked(json!({
+         "trackUrl": "https://www.last.fm/music/Ben/_/Stand+By+Me",
+         "artistUrl": "https://www.last.fm/music/Ben",
+         "albumUrl": "https://www.last.fm/music/Ben/Gold"}));
+      assert_eq!(links.track.as_deref(), Some("https://www.last.fm/music/Ben/_/Stand+By+Me"));
+      assert_eq!(links.artist.as_deref(), Some("https://www.last.fm/music/Ben"));
+      assert_eq!(links.album.as_deref(), Some("https://www.last.fm/music/Ben/Gold"));
+   }
+
+   #[test]
+   fn where_the_music_plays_is_never_linked() {
+      // No metadata address: the names and `originUrl` are not used.
+      assert_eq!(linked(json!({})), Links::default());
+      assert_eq!(
+         linked(json!({"trackUrl": "https://youtu.be/1pYg6pWwELg",
+                       "artistUrl": "https://open.spotify.com/artist/x"})),
+         Links::default()
+      );
    }
 }

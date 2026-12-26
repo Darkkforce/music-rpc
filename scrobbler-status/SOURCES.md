@@ -41,6 +41,33 @@ Not confirmed:
 
 Searches also showed excerpts from unofficial pages (blogs, Wikipedia, unofficial API docs, and other projects' repositories, including Discord RPC libraries and scrobbling tools). None was opened and no code was taken from them. Vencord and music-rpc were not consulted.
 
+### Version 0.3.0 (links in the status)
+
+Opened:
+
+- Discord, Gateway events (`details_url`, `state_url`, `assets.large_url`): https://docs.discord.com/developers/events/gateway-events
+- Discord Social SDK, Activity (`details_url` and `state_url`: 2 to 256 characters): https://discord.com/developers/docs/social-sdk/classdiscordpp_1_1Activity.html
+- Discord Social SDK, ActivityAssets (`large_url`: 1 to 256 characters): https://discord.com/developers/docs/social-sdk/classdiscordpp_1_1ActivityAssets.html
+- Web Scrobbler, Webhook API (`metadata.trackUrl`, `metadata.artistUrl`): https://github.com/web-scrobbler/web-scrobbler/wiki/Webhook-API
+- MetaBrainz blog (ListenBrainz artist and album page addresses): https://blog.metabrainz.org/2024/02/26/listenbrainz-2023-recap/
+- MusicBrainz Identifier (URI = server, entity type, MBID): https://musicbrainz.org/doc/MusicBrainz_Identifier
+
+Read only as excerpts in search results:
+
+- Web Scrobbler issues 2403, 4183 and 4815, user logs showing `metadata.albumUrl`: https://github.com/web-scrobbler/web-scrobbler/issues/4815
+- MetaBrainz Community, ListenBrainz search (albums are release groups): https://community.metabrainz.org/t/search-for-artists-albums-and-tracks-on-listenbrainz/699675
+- Last.fm `user.getRecentTracks` (`extended` parameter): https://www.last.fm/api/show/user.getRecentTracks
+
+Not confirmed:
+
+- `metadata.albumUrl` is not in the Webhook wiki page; it is read and validated if present.
+- The JSON field `artist.url` that `extended=1` is expected to add.
+- That ListenBrainz `playing-now` carries `mbid_mapping` or `release_group_mbid`.
+- A ListenBrainz track page: none found in documentation, so MusicBrainz is used.
+- That the desktop client's RPC accepts these three fields; the RPC page was not opened.
+
+Searches also showed excerpts from unofficial pages (libraries, other projects' repositories, Wikipedia, Wikidata). None was opened and no code was taken from them. Vencord and music-rpc were not consulted.
+
 ---
 
 No code was copied from another status plugin. Dependencies: `sunbird-sdk`, `serde_json`, `windows` (Microsoft).

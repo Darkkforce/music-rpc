@@ -5,7 +5,10 @@
 
 use serde_json::{Value, json};
 
-use crate::player::Track;
+use crate::{
+   links::{self, Links, Page},
+   player::Track,
+};
 
 pub const USER_AGENT: &str = concat!(
    "scrobbler-status/",
@@ -119,7 +122,7 @@ fn url(config: &Config) -> String {
    let user = encode(&config.user);
    match config.source {
       Source::LastFm => format!(
-         "https://ws.audioscrobbler.com/2.0/?method=user.getrecenttracks&user={user}&api_key={}&format=json&limit=1",
+         "https://ws.audioscrobbler.com/2.0/?method=user.getrecenttracks&user={user}&api_key={}&format=json&limit=1&extended=1",
          encode(&config.key)
       ),
       _ => format!("https://api.listenbrainz.org/1/user/{user}/playing-now"),
@@ -156,7 +159,14 @@ fn cover(url: String) -> Option<String> {
    (url.starts_with("https://") && url.len() <= 256).then_some(url)
 }
 
-fn track(title: String, artist: String, album: Option<String>, art: Option<String>, duration: Option<u64>) -> Track {
+fn track(
+   title: String,
+   artist: String,
+   album: Option<String>,
+   art: Option<String>,
+   duration: Option<u64>,
+   links: Links,
+) -> Track {
    // No position: neither service says when the track started, so no time is shown.
    Track {
       parsed: title.clone(),
@@ -166,6 +176,7 @@ fn track(title: String, artist: String, album: Option<String>, art: Option<Strin
       art,
       duration,
       position: None,
+      links,
    }
 }
 
@@ -189,7 +200,21 @@ fn listenbrainz(root: &Value) -> Result<Option<Track>, Problem> {
          .then(|| format!("https://coverartarchive.org/release/{mbid}/{id}-250.jpg"))
          .and_then(cover)
    });
-   Ok(Some(track(title, artist, text(&meta["release_name"]), art, duration)))
+   // ListenBrainz's own match first, then what the player submitted.
+   let page = |key: &str, build: fn(&str) -> Option<String>| {
+      text(&mapping[key])
+         .and_then(|id| build(&id))
+         .or_else(|| text(&info[key]).and_then(|id| build(&id)))
+   };
+   let first_artist = |from: &Value| {
+      text(&from["artist_mbids"][0]).and_then(|id| links::listenbrainz_artist(&id))
+   };
+   let found = Links {
+      track:  page("recording_mbid", links::recording),
+      artist: first_artist(mapping).or_else(|| first_artist(info)),
+      album:  page("release_group_mbid", links::listenbrainz_album),
+   };
+   Ok(Some(track(title, artist, text(&meta["release_name"]), art, duration, found)))
 }
 
 /// The JSON field names are not spelled out in Last.fm's documentation, which shows XML; see
@@ -219,7 +244,14 @@ fn lastfm(root: &Value) -> Result<Option<Track>, Problem> {
       .flatten()
       .rev()
       .find_map(|image| text(&image["#text"]).and_then(cover));
-   Ok(Some(track(title, artist, inner(&first["album"]), art, None)))
+   // `extended=1` adds the artist's address. There is none for the album.
+   let page = |url: &Value, page| text(url).and_then(|url| links::lastfm(&url, page));
+   let found = Links {
+      track:  page(&first["url"], Page::Track),
+      artist: page(&first["artist"]["url"], Page::Artist),
+      album:  None,
+   };
+   Ok(Some(track(title, artist, inner(&first["album"]), art, None, found)))
 }
 
 #[derive(Default)]
@@ -543,5 +575,54 @@ mod tests {
       let mut activity = json!({"type": 2});
       add_button(&mut activity, "Perfil", "https://libre.fm/user/djp");
       assert_eq!(activity["buttons"], json!([{"label": "Perfil", "url": "https://libre.fm/user/djp"}]));
+   }
+
+   const RECORDING: &str = "30d08f4c-d825-4ae1-b79c-44242cddd7c0";
+   const GROUP: &str = "1d98b0bc-5832-49d2-a93e-463032631a2f";
+   const ARTIST: &str = "db92a151-1ac2-438b-bc43-b82e149ddd50";
+
+   fn lb_links(mapping: Value, info: Value) -> Links {
+      let listen = lb(json!([{"track_metadata": {"track_name": "T", "artist_name": "A",
+         "additional_info": info, "mbid_mapping": mapping}}]));
+      listenbrainz(&listen).unwrap().unwrap().links
+   }
+
+   #[test]
+   fn listenbrainz_links_come_from_either_set_of_mbids() {
+      let ids = json!({"recording_mbid": RECORDING, "release_group_mbid": GROUP,
+         "artist_mbids": [ARTIST, RECORDING]});
+      for links in [lb_links(ids.clone(), Value::Null), lb_links(Value::Null, ids)] {
+         assert_eq!(links.track.unwrap(), format!("https://musicbrainz.org/recording/{RECORDING}"));
+         assert_eq!(links.artist.unwrap(), format!("https://listenbrainz.org/artist/{ARTIST}/"));
+         assert_eq!(links.album.unwrap(), format!("https://listenbrainz.org/album/{GROUP}/"));
+      }
+   }
+
+   #[test]
+   fn listenbrainz_without_usable_mbids_has_no_link() {
+      // A release is not an album page, and the player's own addresses are ignored.
+      let info = json!({"release_mbid": GROUP, "recording_mbid": "not-an-id",
+         "origin_url": "https://youtu.be/x", "artist_mbids": "not-a-list"});
+      assert_eq!(lb_links(Value::Null, info), Links::default());
+   }
+
+   #[test]
+   fn a_bad_matched_mbid_falls_back_to_the_submitted_one() {
+      let links = lb_links(json!({"recording_mbid": ""}), json!({"recording_mbid": RECORDING}));
+      assert!(links.track.unwrap().ends_with(RECORDING));
+   }
+
+   #[test]
+   fn lastfm_links_are_the_replys_addresses() {
+      let mut body = fm(true);
+      let track = &mut body["recenttracks"]["track"][0];
+      track["url"] = json!("www.last.fm/music/Cher/_/Believe");
+      track["artist"] = json!({"name": "Cher", "url": "https://www.last.fm/music/Cher"});
+      let found = lastfm(&body).unwrap().unwrap();
+      assert_eq!(found.artist, "Cher");
+      assert_eq!(found.links.track.as_deref(), Some("https://www.last.fm/music/Cher/_/Believe"));
+      assert_eq!(found.links.artist.as_deref(), Some("https://www.last.fm/music/Cher"));
+      assert_eq!(found.links.album, None);
+      assert_eq!(lastfm(&fm(true)).unwrap().unwrap().links, Links::default());
    }
 }

@@ -69,3 +69,11 @@ scenario!(nothing_is_fetched_before_the_native_code_is_allowed, |app| {
    std::thread::sleep(std::time::Duration::from_secs(3));
    assert!(app.fetched().is_empty());
 });
+
+scenario!(links_switch_is_on_the_page_in_both_languages, |app| {
+   assert_eq!(app.setting("links").title(), "Links no status");
+   app.setting("language").pick("en");
+   assert_eq!(app.setting("links").title(), "Links in the status");
+   app.setting("source").pick("lastfm");
+   assert_eq!(app.setting("links").title(), "Links in the status");
+});

@@ -54,7 +54,21 @@ Start with no new setting filled in and repeat steps 1 to 7: nothing should diff
 The JSON field names were assumed (the official sample is XML). While a song plays, run the line below with your user and key, and do not share the key.
 
 ```sh
-curl "https://ws.audioscrobbler.com/2.0/?method=user.getrecenttracks&user=USER&api_key=KEY&format=json&limit=1"
+curl "https://ws.audioscrobbler.com/2.0/?method=user.getrecenttracks&user=USER&api_key=KEY&format=json&limit=1&extended=1"
 ```
 
-Expected: `recenttracks.track[0]` with `name`, `artist."#text"`, `album."#text"`, `image[]."#text"` and `"@attr".nowplaying = "true"`.
+Expected: `recenttracks.track[0]` with `name`, `url`, `artist.name`, `artist.url`, `album."#text"`, `image[]."#text"` and `"@attr".nowplaying = "true"`.
+
+## Version 0.3.0: links in the status
+Clickable fields may only work for others, so check them from a second account.
+
+| # | Step | Expected | OK? |
+|---|---|---|---|
+| 28 | Web Scrobbler, play a song Last.fm knows | Title and artist open their Last.fm pages; never the streaming site | |
+| 29 | Same, with an album that has a cover | The cover opens the Last.fm album page (needs `albumUrl`; if not clickable, note it) | |
+| 30 | A song Last.fm does not know, or with a very long name | No wrong link; the status still shows | |
+| 31 | Turn "Links in the status" off, then on | Links disappear and return; the text stays | |
+| 32 | Source ListenBrainz, a player that sends MBIDs | Title opens MusicBrainz; artist and cover open ListenBrainz | |
+| 33 | Source ListenBrainz, a player that sends no MBIDs | Status without links | |
+| 34 | Source Last.fm | Title and artist clickable, cover not | |
+| 35 | Profile button set together with links | Both work | |

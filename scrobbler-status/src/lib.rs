@@ -3,6 +3,7 @@
 //! port, open Discord's IPC pipe or read Windows' media controls, so `native/` does only that.
 //! ListenBrainz and Last.fm are asked through Sunbird's own HTTP grant.
 
+pub mod links;
 pub mod online;
 pub mod player;
 pub mod text;

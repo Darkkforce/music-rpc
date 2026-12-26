@@ -36,6 +36,7 @@ Web Scrobbler, ListenBrainz or Last.fm  ──►  scrobbler-status  ──►  
 | Last.fm user and API key | Only with the Last.fm source |
 | Profile button | None (default), Last.fm, ListenBrainz or Libre.fm |
 | Profile user | Shown once a service is chosen |
+| Links in the status | Clickable title, artist and cover (on by default) |
 | Port | Web Scrobbler only. Local port for the webhook (default `5757`, minimum `1024`) |
 | Language | Portuguese or English |
 | Usage guide | Step-by-step instructions |
@@ -56,6 +57,18 @@ With a service and a user filled in, the status gets a button to the public prof
 - Unknown user or refused key: the plugin stops asking until you change the setting. See "State and errors".
 - Without an Application ID nothing is asked.
 
+## Links in the status
+
+The title opens the track's page, the second line the artist's and the cover the album's. Addresses are never built from names, and the site the music plays on is never used. Without a valid address or identifier, or past 256 characters, the field is not clickable.
+
+| Source | Track | Artist | Album (on the cover) |
+|---|---|---|---|
+| Web Scrobbler | Last.fm `trackUrl` | Last.fm `artistUrl` | Last.fm `albumUrl`, if sent |
+| Last.fm | address in the reply | address in the reply | none: the reply has no album address |
+| ListenBrainz | MusicBrainz, from `recording_mbid` | ListenBrainz, from the first `artist_mbids` | ListenBrainz, from `release_group_mbid` |
+
+For Web Scrobbler and Last.fm only `last.fm/music/…` pages count. A ListenBrainz track opens on MusicBrainz because I found no documentation of a track page on ListenBrainz. The cover is clickable only when there is a cover.
+
 ## Behavior
 
 For Web Scrobbler:
@@ -68,7 +81,7 @@ For every source, updates are limited to 5 every 20 seconds.
 
 ## How it works
 
-The rules, timing and languages run in WebAssembly (`src/`). A small native DLL (`native/`) does only what the sandbox cannot: listening on localhost, talking to Discord's local RPC pipe and reading Windows media sessions. ListenBrainz and Last.fm are asked through Sunbird's own HTTP; the DLL did not change in 0.2.0.
+The rules, timing and languages run in WebAssembly (`src/`). A small native DLL (`native/`) does only what the sandbox cannot: listening on localhost, talking to Discord's local RPC pipe and reading Windows media sessions. ListenBrainz and Last.fm are asked through Sunbird's own HTTP; the DLL did not change in 0.2.0 or 0.3.0.
 
 ## Privacy and security
 

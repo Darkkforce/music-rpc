@@ -36,6 +36,7 @@ Web Scrobbler, ListenBrainz ou Last.fm  ──►  scrobbler-status  ──►  
 | Usuário do Last.fm e chave de API | Só com a fonte Last.fm |
 | Botão de perfil | Nenhum (padrão), Last.fm, ListenBrainz ou Libre.fm |
 | Usuário do perfil | Aparece quando há um serviço escolhido |
+| Links no status | Título, artista e capa clicáveis (ligado por padrão) |
 | Porta | Só com o Web Scrobbler. Porta local do webhook (padrão `5757`, mínimo `1024`) |
 | Idioma | Português ou inglês |
 | Guia de uso | Instruções passo a passo |
@@ -56,6 +57,18 @@ Com um serviço e um usuário preenchidos, o status ganha um botão para o perfi
 - Usuário inexistente ou chave recusada: o plugin para de consultar até você mudar a configuração. Veja "Estado e erros".
 - Sem Application ID, nada é consultado.
 
+## Links no status
+
+O título abre a página da música, a segunda linha a do artista e a capa a do álbum. Os endereços nunca são montados a partir de nomes, e o site onde a música toca nunca é usado. Sem endereço ou identificador válido, ou acima de 256 caracteres, o campo fica sem clique.
+
+| Fonte | Música | Artista | Álbum (na capa) |
+|---|---|---|---|
+| Web Scrobbler | `trackUrl` do Last.fm | `artistUrl` do Last.fm | `albumUrl` do Last.fm, se vier |
+| Last.fm | endereço da resposta | endereço da resposta | sem link: a resposta não traz |
+| ListenBrainz | MusicBrainz, por `recording_mbid` | ListenBrainz, pelo primeiro `artist_mbids` | ListenBrainz, por `release_group_mbid` |
+
+No Web Scrobbler e no Last.fm só valem páginas de `last.fm/music/…`. A música vinda do ListenBrainz abre no MusicBrainz porque não encontrei documentação de uma página de música no ListenBrainz. A capa só é clicável quando há capa.
+
 ## Comportamento
 
 Vale para o Web Scrobbler:
@@ -68,7 +81,7 @@ Para todas as fontes, as atualizações são limitadas a 5 a cada 20 segundos.
 
 ## Como funciona
 
-As regras, os prazos e os idiomas rodam em WebAssembly (`src/`). Uma pequena DLL nativa (`native/`) faz só o que o ambiente isolado não permite: escutar no localhost, falar com o canal RPC local do Discord e ler as sessões de mídia do Windows. As consultas ao ListenBrainz e ao Last.fm usam o HTTP do próprio Sunbird; a DLL não mudou na versão 0.2.0.
+As regras, os prazos e os idiomas rodam em WebAssembly (`src/`). Uma pequena DLL nativa (`native/`) faz só o que o ambiente isolado não permite: escutar no localhost, falar com o canal RPC local do Discord e ler as sessões de mídia do Windows. As consultas ao ListenBrainz e ao Last.fm usam o HTTP do próprio Sunbird; a DLL não mudou nas versões 0.2.0 e 0.3.0.
 
 ## Privacidade e segurança
 
